@@ -6,11 +6,13 @@ LoginWiz is at its start. There is no download yet, and nobody outside the proje
 
 ![The lock screen with a time, a name and a password that is being typed](docs/lock-screen.png)
 
+![The sign-in screen with arrows to choose another person, the desktop to start, and buttons for sleep, restart and shut down](docs/sign-in-screen.png)
+
 ## What works
 
 | | Lock screen | Sign-in screen | Security keys |
 | --- | --- | --- | --- |
-| Linux | Works in the ShellWiz session on Wayland | Planned | Planned |
+| Linux | Works in the ShellWiz session on Wayland | Works in our tests, not yet used on a real computer | Planned |
 | Windows | Planned as a sign-in method on the screen of Windows | Same as the lock screen | Planned |
 | macOS | To be found out | Planned | To be found out |
 
@@ -18,7 +20,11 @@ Each system allows something else. [The plan](docs/plan.md) says what, and in wh
 
 ## Quick start
 
-There is one program so far, `wiz-lock`, the lock screen for Linux. [ShellWiz](https://github.com/BatchRouter/ShellWiz) starts it in its own Wayland session once you turn it on under Settings, Lock screen.
+There are two programs so far, both for Linux.
+
+### The lock screen
+
+[ShellWiz](https://github.com/BatchRouter/ShellWiz) starts `wiz-lock` in its own Wayland session once you turn it on under Settings, Lock screen.
 
 Other Wayland desktops that know `ext-session-lock-v1` should work too, but we have not tried them.
 
@@ -30,6 +36,24 @@ sudo install -m 644 packaging/linux/wiz-lock.pam /etc/pam.d/wiz-lock
 
 Without this file most systems refuse every password, and the screen stays locked. Then start `wiz-lock` in a Wayland session and type your password to get back.
 
+### The sign-in screen
+
+`wiz-greeter` needs the login service [greetd](https://git.sr.ht/~kennylevinsen/greetd) and the window manager of ShellWiz, `wiz-windows`. Try it on a virtual computer only. On Debian and Ubuntu, installing greetd also changes which sign-in screen the computer starts with.
+
+Copy `wiz-greeter`, `wiz-windows` and `packaging/linux/wiz-sign-in` to `/usr/bin`, and the settings to their places:
+
+```sh
+sudo install -m 644 packaging/linux/greetd.toml /etc/greetd/config.toml
+```
+
+```sh
+sudo install -m 644 packaging/linux/wiz-greeter.tmpfiles /usr/lib/tmpfiles.d/wiz-greeter.conf
+```
+
+Both files name the account `_greetd`, as on Debian and Ubuntu. Change it when your system has another one, often `greeter`. Then restart the computer.
+
+If the screen does not start, `wiz-sign-in` shows the plain text sign-in of greetd. `journalctl -t wiz-sign-in` says why.
+
 ## Features
 
 ### The screen stays locked when something goes wrong
@@ -40,9 +64,13 @@ The window manager hides everything until `wiz-lock` says that you are back. Whe
 
 LoginWiz has no passwords of its own. It asks PAM, the part of Linux that checks passwords everywhere else, and does so in a second process. What you type is kept out of the swap file and out of crash reports, and is wiped after each try. [How it works](docs/how-it-works.md) has the details and the known weak spots.
 
+### People and desktops
+
+The sign-in screen lists the people of the computer and the desktops that are installed, and remembers the last choice. A name that is not in the list can be typed. Desktops for X11 appear when `startx` is installed.
+
 ### Your keyboard
 
-The screen shows when Caps Lock is on and which keyboard language you type in. Esc clears the field.
+Both screens show when Caps Lock is on and which keyboard language you type in. Esc clears the field. On the sign-in screen the up and down keys change the person, and Tab goes through everything else.
 
 ## Build from source
 
@@ -56,7 +84,7 @@ sudo apt-get install build-essential pkg-config libpam0g-dev libxkbcommon-dev
 cargo build --release
 ```
 
-The program is `target/release/wiz-lock`. On Windows and macOS it builds as well, and only says that it is for Linux.
+The programs are `target/release/wiz-lock` and `target/release/wiz-greeter`. On Windows and macOS they build as well, and only say that they are for Linux.
 
 Before you send a change, run:
 

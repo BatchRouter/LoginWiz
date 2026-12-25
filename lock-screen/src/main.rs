@@ -10,34 +10,44 @@
 #[cfg(target_os = "linux")]
 mod asking;
 #[cfg(target_os = "linux")]
-mod brush;
-#[cfg(target_os = "linux")]
 mod check;
+
 #[cfg(target_os = "linux")]
-mod face;
+struct Lock;
+
 #[cfg(target_os = "linux")]
-mod person;
-#[cfg(target_os = "linux")]
-mod screen;
-#[cfg(target_os = "linux")]
-mod secret;
+impl wiz_login::screen::Host for Lock {
+    fn dress(&self, face: &mut wiz_login::face::Face) {
+        face.name = wiz_login::person::person().map_or_else(String::new, |person| person.name);
+    }
+
+    fn start(
+        &mut self,
+        teller: wiz_login::asking::Teller,
+    ) -> std::io::Result<Box<dyn wiz_login::asking::Answers>> {
+        Ok(Box::new(asking::Try::start(teller)?))
+    }
+}
 
 #[cfg(target_os = "linux")]
 fn main() -> std::process::ExitCode {
-    secret::keep_out();
+    use std::process::ExitCode;
+    use wiz_login::screen::{Cover, run};
+
+    wiz_login::secret::keep_out();
     let first = std::env::args_os().nth(1);
     if first.as_deref() == Some(asking::CHECK.as_ref()) {
         return check::run();
     }
     if first.is_some() {
         eprintln!("This program locks the screen. It takes no options.");
-        return std::process::ExitCode::from(2);
+        return ExitCode::from(2);
     }
-    match screen::run() {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+    match run(Cover::Lock, Box::new(Lock)) {
+        Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("The lock screen ended: {error}");
-            std::process::ExitCode::FAILURE
+            ExitCode::FAILURE
         }
     }
 }

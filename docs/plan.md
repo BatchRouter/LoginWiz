@@ -14,7 +14,7 @@ LoginWiz should look and feel the same on every system, as far as each system al
 Linux lets a program draw both screens.
 
 1. The lock screen. It works. The picture of the desktop, the player and notifications are missing.
-2. The sign-in screen, started by an existing login service such as [greetd](https://git.sr.ht/~kennylevinsen/greetd). That service checks the password and starts the session, and LoginWiz draws the screen.
+2. The sign-in screen, started by the login service [greetd](https://git.sr.ht/~kennylevinsen/greetd). greetd checks the password and starts the session, and LoginWiz draws the screen. It works in our tests. A package that sets it up, brings back the old sign-in screen when greetd fails, and can be removed again is missing.
 3. Security keys through `pam-u2f`, and fingerprints through `fprintd`.
 4. A window that asks for the administrator password.
 

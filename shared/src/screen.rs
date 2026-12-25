@@ -1,5 +1,8 @@
-//! Holds the lock, one page per screen, and listens to the keyboard.
-use std::time::{Duration, Instant, SystemTime};
+//! Covers every screen of the computer and listens to the keyboard and mouse.
+use std::{
+    io,
+    time::{Duration, Instant, SystemTime},
+};
 
 use smithay_client_toolkit::{
     compositor::{CompositorHandler, CompositorState},
@@ -17,6 +20,7 @@ use smithay_client_toolkit::{
             protocol::{
                 wl_keyboard::WlKeyboard,
                 wl_output::{Transform, WlOutput},
+                wl_pointer::WlPointer,
                 wl_seat::WlSeat,
                 wl_shm::Format,
                 wl_surface::WlSurface,
@@ -28,19 +32,30 @@ use smithay_client_toolkit::{
     seat::{
         Capability, SeatHandler, SeatState,
         keyboard::{KeyEvent, KeyboardHandler, Keymap, Keysym, Modifiers, RawModifiers},
+        pointer::{
+            CursorIcon, PointerData, PointerEvent, PointerEventKind, PointerHandler, ThemeSpec,
+            ThemedPointer,
+        },
     },
     session_lock::{
         SessionLock, SessionLockHandler, SessionLockState, SessionLockSurface,
         SessionLockSurfaceConfigure,
+    },
+    shell::{
+        WaylandSurface,
+        wlr_layer::{
+            Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
+            LayerSurfaceConfigure,
+        },
     },
     shm::{Shm, ShmHandler, slot::SlotPool},
 };
 use zeroize::Zeroize as _;
 
 use crate::{
-    asking::{Heard, Kind, Try},
+    asking::{Answers, Heard, Kind, Teller},
     brush::Brush,
-    face::{Face, Mood},
+    face::{Action, Face, Mood},
     secret::Secret,
 };
 
@@ -50,13 +65,74 @@ type Problem = Box<dyn std::error::Error>;
 const FORGOTTEN: Duration = Duration::from_secs(30);
 /// Between two tries when nobody was asked anything.
 const PAUSE: Duration = Duration::from_secs(3);
+const PASSWORD: &str = "Password";
 const NOT_RIGHT: &str = "That was not right. Try again.";
 const NOT_CHECKED: &str = "The password can’t be checked right now.";
+
+/// The left button of a mouse.
+const LEFT: u32 = 0x110;
+
+/// What keeps everything else away.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cover {
+    /// The window manager shows nothing else until the screen is unlocked.
+    Lock,
+    /// The top of a desktop that has nothing else, for signing in.
+    Top,
+}
+
+/// What comes after something was chosen.
+pub enum Done {
+    Nothing,
+    /// Another person has to be asked.
+    Again,
+    /// It did not work, for this reason.
+    Failed(String),
+}
+
+/// The program behind the screen. It knows who is asked, and who decides.
+pub trait Host {
+    /// Fills in the name of the person and what can be chosen.
+    fn dress(&self, face: &mut Face);
+
+    /// Starts one try. When what it returns is dropped, the try ends.
+    fn start(&mut self, teller: Teller) -> io::Result<Box<dyn Answers>>;
+
+    /// The person is the right one. The screen ends after this.
+    fn welcome(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn act(&mut self, _: Action) -> Done {
+        Done::Nothing
+    }
+}
+
+enum Holder {
+    Lock(SessionLock),
+    Top(LayerShell),
+}
+
+enum Sheet {
+    Lock(SessionLockSurface),
+    Top(LayerSurface),
+}
+
+impl Sheet {
+    fn surface(&self) -> &WlSurface {
+        match self {
+            Self::Lock(surface) => surface.wl_surface(),
+            Self::Top(surface) => surface.wl_surface(),
+        }
+    }
+}
 
 /// One screen of the computer.
 struct Page {
     output: WlOutput,
-    surface: SessionLockSurface,
+    sheet: Sheet,
+    /// Where it can be clicked.
+    places: Vec<(egui::Rect, Action)>,
     brush: Brush,
     /// Not known until the window manager says it.
     size: Option<(u32, u32)>,
@@ -64,7 +140,7 @@ struct Page {
     dirty: bool,
 }
 
-struct Lock {
+struct Screen {
     connection: Connection,
     queue: QueueHandle<Self>,
     handle: LoopHandle<'static, Self>,
@@ -74,18 +150,23 @@ struct Lock {
     seats: SeatState,
     shm: Shm,
     pool: SlotPool,
-    lock: SessionLock,
+    holder: Holder,
     pages: Vec<Page>,
     keyboard: Option<WlKeyboard>,
+    pointer: Option<ThemedPointer<PointerData>>,
+    /// The mouse button went down on this.
+    pressed: Option<Action>,
     layouts: Vec<String>,
     control: bool,
+    shift: bool,
 
+    host: Box<dyn Host>,
     face: Face,
     secret: Secret,
     typed: Instant,
-    current: Option<Try>,
+    current: Option<Box<dyn Answers>>,
     number: u64,
-    /// PAM waits for an answer.
+    /// Somebody waits for an answer.
     asked: Option<Kind>,
     /// Something was answered during this try.
     answered: bool,
@@ -93,18 +174,25 @@ struct Lock {
     end: Option<Result<(), &'static str>>,
 }
 
-/// Locks, and returns once the person is back.
-pub fn run() -> Result<(), Problem> {
+/// Covers the screens, and returns once the right person is there.
+pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
     let connection = Connection::connect_to_env()?;
     let (globals, events) = registry_queue_init(&connection)?;
-    let queue: QueueHandle<Lock> = events.handle();
-    let mut event_loop: EventLoop<Lock> = EventLoop::try_new()?;
+    let queue: QueueHandle<Screen> = events.handle();
+    let mut event_loop: EventLoop<Screen> = EventLoop::try_new()?;
     let handle = event_loop.handle();
     let shm = Shm::bind(&globals, &queue)?;
     let (told, hear) = channel();
-    let lock = SessionLockState::new(&globals, &queue).lock(&queue)?;
-    let name = crate::person::person().map(|person| person.name);
-    let mut state = Lock {
+    let holder = match cover {
+        Cover::Lock => Holder::Lock(SessionLockState::new(&globals, &queue).lock(&queue)?),
+        Cover::Top => Holder::Top(LayerShell::bind(&globals, &queue)?),
+    };
+    let mut face = Face {
+        ask: PASSWORD.into(),
+        ..Face::default()
+    };
+    host.dress(&mut face);
+    let mut state = Screen {
         connection: connection.clone(),
         handle: handle.clone(),
         registry: RegistryState::new(&globals),
@@ -113,17 +201,17 @@ pub fn run() -> Result<(), Problem> {
         seats: SeatState::new(&globals, &queue),
         pool: SlotPool::new(4096, &shm)?,
         shm,
-        lock,
+        holder,
         queue,
         pages: Vec::new(),
         keyboard: None,
+        pointer: None,
+        pressed: None,
         layouts: Vec::new(),
         control: false,
-        face: Face {
-            name: name.unwrap_or_default(),
-            ask: "Password".into(),
-            ..Face::default()
-        },
+        shift: false,
+        host,
+        face,
         secret: Secret::new(),
         typed: Instant::now(),
         current: None,
@@ -152,7 +240,7 @@ pub fn run() -> Result<(), Problem> {
     }
 }
 
-impl Lock {
+impl Screen {
     /// Shows the time, and returns how long it stays right.
     fn tick(&mut self) -> Duration {
         let (time, date) = crate::person::now();
@@ -187,7 +275,8 @@ impl Lock {
         self.number += 1;
         self.asked = None;
         self.answered = false;
-        self.current = match Try::start(self.told.clone(), self.number) {
+        let teller = Teller::new(self.told.clone(), self.number);
+        self.current = match self.host.start(teller) {
             Ok(current) => Some(current),
             Err(error) => {
                 eprintln!("The password cannot be checked: {error}");
@@ -226,7 +315,7 @@ impl Lock {
             Heard::Said(kind, text) if kind.asks() => {
                 self.asked = Some(kind);
                 let ask = if text.is_empty() || text.to_lowercase().contains("password") {
-                    "Password".to_owned()
+                    PASSWORD.to_owned()
                 } else {
                     text.trim_end_matches(':').to_owned()
                 };
@@ -265,7 +354,15 @@ impl Lock {
 
     fn open(&mut self) {
         self.secret.clear();
-        self.lock.unlock();
+        if let Err(text) = self.host.welcome() {
+            self.failed(text);
+            return self.start_later();
+        }
+        let Holder::Lock(lock) = &self.holder else {
+            self.end = Some(Ok(()));
+            return;
+        };
+        lock.unlock();
         // The program may only end after the window manager has heard it.
         self.end = Some(match self.connection.roundtrip() {
             Ok(_) => Ok(()),
@@ -273,11 +370,50 @@ impl Lock {
         });
     }
 
+    fn act(&mut self, action: Action) {
+        let power = matches!(action, Action::Sleep | Action::Restart | Action::ShutDown);
+        if self.face.mood == Mood::Checking && !power {
+            return;
+        }
+        match self.host.act(action) {
+            Done::Nothing => {
+                let mut face = self.face.clone();
+                self.host.dress(&mut face);
+                self.change(|own| *own = face);
+            }
+            Done::Again => {
+                self.secret.clear();
+                self.current = None;
+                let mut face = Face {
+                    mood: Mood::Ready,
+                    ask: PASSWORD.into(),
+                    note: String::new(),
+                    ..self.face.clone()
+                };
+                self.host.dress(&mut face);
+                self.change(|own| *own = face);
+                self.start();
+                self.count();
+            }
+            Done::Failed(text) => self.change(|face| face.mood = Mood::Wrong(text)),
+        }
+    }
+
+    /// Goes to the next thing that can be chosen, or back to the field.
+    fn step(&mut self, back: bool) {
+        let mut all = vec![None];
+        all.extend(self.face.actions().into_iter().map(Some));
+        let at = all.iter().position(|own| *own == self.face.focus);
+        let next = at.unwrap_or(0) + if back { all.len() - 1 } else { 1 };
+        let focus = all[next % all.len()];
+        self.change(|face| face.focus = focus);
+    }
+
     fn submit(&mut self) {
         let Some(kind) = self.asked else {
             return;
         };
-        let password = self.face.ask == "Password";
+        let password = self.face.ask == PASSWORD;
         if password && kind == Kind::Hidden && self.secret.letters() == 0 {
             return;
         }
@@ -304,6 +440,18 @@ impl Lock {
     }
 
     fn press(&mut self, key: Keysym, text: &str) {
+        match (key, self.face.focus) {
+            (Keysym::Tab, _) if !self.shift => return self.step(false),
+            (Keysym::Tab | Keysym::ISO_Left_Tab, _) => return self.step(true),
+            (Keysym::Up, _) if self.face.people => return self.act(Action::PersonBefore),
+            (Keysym::Down, _) if self.face.people => return self.act(Action::PersonAfter),
+            (Keysym::Return | Keysym::KP_Enter | Keysym::space, Some(action)) => {
+                return self.act(action);
+            }
+            // Everything else is meant for the field.
+            (_, Some(_)) => self.change(|face| face.focus = None),
+            _ => {}
+        }
         match key {
             Keysym::Return | Keysym::KP_Enter => return self.submit(),
             Keysym::Escape => self.secret.clear(),
@@ -324,14 +472,30 @@ impl Lock {
             return;
         }
         let surface = self.compositor.create_surface(&self.queue);
-        let surface = self.lock.create_lock_surface(surface, &output, &self.queue);
+        let sheet = match &self.holder {
+            Holder::Lock(lock) => {
+                Sheet::Lock(lock.create_lock_surface(surface, &output, &self.queue))
+            }
+            Holder::Top(shell) => {
+                let (name, output) = (Some("sign-in"), Some(&output));
+                let sheet =
+                    shell.create_layer_surface(&self.queue, surface, Layer::Top, name, output);
+                sheet.set_anchor(Anchor::all());
+                // It also goes under everything that keeps an edge free.
+                sheet.set_exclusive_zone(-1);
+                sheet.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+                sheet.commit();
+                Sheet::Top(sheet)
+            }
+        };
         let scale = self
             .outputs
             .info(&output)
             .map_or(1, |info| info.scale_factor);
         self.pages.push(Page {
             output,
-            surface,
+            sheet,
+            places: Vec::new(),
             brush: Brush::new(),
             size: None,
             scale: scale.max(1),
@@ -351,8 +515,8 @@ impl Lock {
                     .create_buffer(width, height, width * 4, Format::Xrgb8888)?;
             let size = [width as usize, height as usize];
             let out = &mut out[..size[0] * size[1] * 4];
-            page.brush.draw(&self.face, size, page.scale as f32, out);
-            let surface = page.surface.wl_surface();
+            page.places = page.brush.draw(&self.face, size, page.scale as f32, out);
+            let surface = page.sheet.surface();
             surface.set_buffer_scale(page.scale);
             buffer.attach_to(surface)?;
             surface.damage_buffer(0, 0, width, height);
@@ -363,11 +527,18 @@ impl Lock {
 
     fn page(&mut self, surface: &WlSurface) -> Option<&mut Page> {
         let mut pages = self.pages.iter_mut();
-        pages.find(|page| page.surface.wl_surface() == surface)
+        pages.find(|page| page.sheet.surface() == surface)
+    }
+
+    fn resized(&mut self, surface: &WlSurface, (width, height): (u32, u32)) {
+        if let Some(page) = self.page(surface) {
+            page.size = (width > 0 && height > 0).then_some((width, height));
+            page.dirty = true;
+        }
     }
 }
 
-impl SessionLockHandler for Lock {
+impl SessionLockHandler for Screen {
     fn locked(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {}
 
     fn finished(&mut self, _: &Connection, _: &QueueHandle<Self>, _: SessionLock) {
@@ -382,15 +553,76 @@ impl SessionLockHandler for Lock {
         configure: SessionLockSurfaceConfigure,
         _: u32,
     ) {
-        if let Some(page) = self.page(surface.wl_surface()) {
-            let (width, height) = configure.new_size;
-            page.size = (width > 0 && height > 0).then_some((width, height));
-            page.dirty = true;
+        self.resized(surface.wl_surface(), configure.new_size);
+    }
+}
+
+impl LayerShellHandler for Screen {
+    fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        let gone = layer.wl_surface();
+        self.pages.retain(|page| page.sheet.surface() != gone);
+    }
+
+    fn configure(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        layer: &LayerSurface,
+        configure: LayerSurfaceConfigure,
+        _: u32,
+    ) {
+        self.resized(layer.wl_surface(), configure.new_size);
+    }
+}
+
+impl PointerHandler for Screen {
+    fn pointer_frame(
+        &mut self,
+        connection: &Connection,
+        _: &QueueHandle<Self>,
+        _: &WlPointer,
+        events: &[PointerEvent],
+    ) {
+        for event in events {
+            let (x, y) = event.position;
+            let at = egui::pos2(x as f32, y as f32);
+            let under = self.page(&event.surface).and_then(|page| {
+                let mut places = page.places.iter();
+                places
+                    .find(|(place, _)| place.contains(at))
+                    .map(|(_, action)| *action)
+            });
+            match event.kind {
+                PointerEventKind::Enter { .. } => {
+                    if let Some(pointer) = &self.pointer {
+                        // Without a picture for it the mouse still works.
+                        let _ = pointer.set_cursor(connection, CursorIcon::Default);
+                    }
+                    self.change(|face| face.hover = under);
+                }
+                PointerEventKind::Motion { .. } => self.change(|face| face.hover = under),
+                PointerEventKind::Leave { .. } => {
+                    self.pressed = None;
+                    self.change(|face| face.hover = None);
+                }
+                PointerEventKind::Press { button: LEFT, .. } => {
+                    self.pressed = under;
+                    self.change(|face| face.focus = None);
+                }
+                PointerEventKind::Release { button: LEFT, .. } => {
+                    if let Some(action) = self.pressed.take()
+                        && under == Some(action)
+                    {
+                        self.act(action);
+                    }
+                }
+                _ => {}
+            }
         }
     }
 }
 
-impl OutputHandler for Lock {
+impl OutputHandler for Screen {
     fn output_state(&mut self) -> &mut OutputState {
         &mut self.outputs
     }
@@ -406,7 +638,7 @@ impl OutputHandler for Lock {
     }
 }
 
-impl CompositorHandler for Lock {
+impl CompositorHandler for Screen {
     fn scale_factor_changed(
         &mut self,
         _: &Connection,
@@ -452,7 +684,7 @@ impl CompositorHandler for Lock {
     }
 }
 
-impl SeatHandler for Lock {
+impl SeatHandler for Screen {
     fn seat_state(&mut self) -> &mut SeatState {
         &mut self.seats
     }
@@ -477,6 +709,22 @@ impl SeatHandler for Lock {
                 Err(error) => eprintln!("The keyboard cannot be used: {error}"),
             }
         }
+        // A lock screen has nothing to click.
+        if capability == Capability::Pointer
+            && self.pointer.is_none()
+            && matches!(self.holder, Holder::Top(_))
+        {
+            let surface = self.compositor.create_surface(queue);
+            let shm = self.shm.wl_shm().clone();
+            let theme = ThemeSpec::default();
+            let pointer = self
+                .seats
+                .get_pointer_with_theme(queue, &seat, &shm, surface, theme);
+            match pointer {
+                Ok(pointer) => self.pointer = Some(pointer),
+                Err(error) => eprintln!("The mouse cannot be used: {error}"),
+            }
+        }
     }
 
     fn remove_capability(
@@ -491,12 +739,15 @@ impl SeatHandler for Lock {
         {
             keyboard.release();
         }
+        if capability == Capability::Pointer {
+            self.pointer = None;
+        }
     }
 
     fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat) {}
 }
 
-impl KeyboardHandler for Lock {
+impl KeyboardHandler for Screen {
     fn enter(
         &mut self,
         _: &Connection,
@@ -562,6 +813,7 @@ impl KeyboardHandler for Lock {
         layout: u32,
     ) {
         self.control = modifiers.ctrl;
+        self.shift = modifiers.shift;
         let several = self.layouts.len() > 1;
         let layout = self.layouts.get(layout as usize).filter(|_| several);
         let layout = layout.cloned().unwrap_or_default();
@@ -599,26 +851,28 @@ fn layouts(keymap: &str) -> Vec<String> {
     found.into_iter().map(|(_, name)| name).collect()
 }
 
-impl ShmHandler for Lock {
+impl ShmHandler for Screen {
     fn shm_state(&mut self) -> &mut Shm {
         &mut self.shm
     }
 }
 
-impl ProvidesRegistryState for Lock {
+impl ProvidesRegistryState for Screen {
     fn registry(&mut self) -> &mut RegistryState {
         &mut self.registry
     }
     registry_handlers![OutputState, SeatState];
 }
 
-smithay_client_toolkit::delegate_compositor!(Lock);
-smithay_client_toolkit::delegate_keyboard!(Lock);
-smithay_client_toolkit::delegate_output!(Lock);
-smithay_client_toolkit::delegate_registry!(Lock);
-smithay_client_toolkit::delegate_seat!(Lock);
-smithay_client_toolkit::delegate_session_lock!(Lock);
-smithay_client_toolkit::delegate_shm!(Lock);
+smithay_client_toolkit::delegate_compositor!(Screen);
+smithay_client_toolkit::delegate_keyboard!(Screen);
+smithay_client_toolkit::delegate_layer!(Screen);
+smithay_client_toolkit::delegate_output!(Screen);
+smithay_client_toolkit::delegate_pointer!(Screen);
+smithay_client_toolkit::delegate_registry!(Screen);
+smithay_client_toolkit::delegate_seat!(Screen);
+smithay_client_toolkit::delegate_session_lock!(Screen);
+smithay_client_toolkit::delegate_shm!(Screen);
 
 #[cfg(test)]
 mod tests {

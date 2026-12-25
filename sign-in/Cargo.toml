@@ -1,0 +1,20 @@
+[package]
+name = "wiz-greeter"
+description = "The sign-in screen of LoginWiz for Linux, started by greetd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wiz-login.workspace = true
+zeroize.workspace = true
+
+[lints]
+workspace = true
