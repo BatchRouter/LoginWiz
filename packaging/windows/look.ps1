@@ -54,6 +54,8 @@ function Again([string]$Step) {
 switch ($Step) {
     'lock' {
         $Out = (New-Item $Out -ItemType Directory -Force).FullName
+        # A server wants Ctrl+Alt+Delete first. Other versions do not.
+        Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System DisableCAD 1
         [Screen]::LockWorkStation()
         Start-Sleep 5
         $run = New-ScheduledTaskAction -Execute powershell.exe -Argument ((Again cross) -replace '^\S+ ')
