@@ -33,7 +33,7 @@ Only the answer "success" of greetd counts. `wiz-greeter` never decides by itsel
 - The window manager starts no other program here, and its shortcuts for apps and settings are off.
 - The last person and desktop are kept in `/var/lib/wiz-greeter`. Typed names are not kept.
 - Sleep, restart and shut down are asked from the login service of the system, which refuses while others are signed in.
-- When the window manager or the screen fails, `wiz-sign-in` ends with an error. After three times systemd starts `wiz-sign-in-setup failed`, which puts the old sign-in screen back. Without an old one, the text sign-in of greetd takes its place.
+- When the window manager or the screen fails, `wiz-sign-in` ends with an error. After three times systemd starts `wiz-sign-in-setup failed`, which puts the old sign-in screen back. Without an old one, the text sign-in of greetd takes its place at the next start of greetd.
 - When the screen breaks in the middle, the next one first tells greetd to forget the person who was being asked.
 
 ## On Windows
