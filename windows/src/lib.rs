@@ -2,6 +2,8 @@
 //! draws. Windows loads it for the sign-in screen and for the lock screen, and
 //! checks the password itself. The ways of Microsoft stay next to it.
 #![cfg(windows)]
+// The linker wants the two functions marked in a way that Rust does not have.
+#![allow(linker_messages)]
 // A panic in here would take the whole sign-in screen down.
 #![cfg_attr(
     not(test),
