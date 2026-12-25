@@ -1,6 +1,7 @@
 //! Covers every screen of the computer and listens to the keyboard and mouse.
 use std::{
     io,
+    path::PathBuf,
     time::{Duration, Instant, SystemTime},
 };
 
@@ -56,6 +57,7 @@ use crate::{
     asking::{Answers, Heard, Kind, Teller},
     brush::Brush,
     face::{Action, Face, Mood},
+    ground::Ground,
     secret::Secret,
 };
 
@@ -94,6 +96,11 @@ pub enum Done {
 pub trait Host {
     /// Fills in the name of the person and what can be chosen.
     fn dress(&self, face: &mut Face);
+
+    /// The file with the soft picture behind everything.
+    fn ground(&self) -> Option<PathBuf> {
+        None
+    }
 
     /// Starts one try. When what it returns is dropped, the try ends.
     fn start(&mut self, teller: Teller) -> io::Result<Box<dyn Answers>>;
@@ -161,6 +168,7 @@ struct Screen {
     shift: bool,
 
     host: Box<dyn Host>,
+    ground: Option<Ground>,
     face: Face,
     secret: Secret,
     typed: Instant,
@@ -192,6 +200,15 @@ pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
         ..Face::default()
     };
     host.dress(&mut face);
+    let ground = host.ground().and_then(|path| match Ground::read(&path) {
+        Ok(ground) => Some(ground),
+        Err(error) => {
+            if error.kind() != io::ErrorKind::NotFound {
+                eprintln!("The picture cannot be used: {error}");
+            }
+            None
+        }
+    });
     let mut state = Screen {
         connection: connection.clone(),
         handle: handle.clone(),
@@ -211,6 +228,7 @@ pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
         control: false,
         shift: false,
         host,
+        ground,
         face,
         secret: Secret::new(),
         typed: Instant::now(),
@@ -520,7 +538,13 @@ impl Screen {
                     .create_buffer(width, height, width * 4, Format::Xrgb8888)?;
             let size = [width as usize, height as usize];
             let out = &mut out[..size[0] * size[1] * 4];
-            page.places = page.brush.draw(&self.face, size, page.scale as f32, out);
+            page.places = page.brush.draw(
+                &self.face,
+                self.ground.as_ref(),
+                size,
+                page.scale as f32,
+                out,
+            );
             let surface = page.sheet.surface();
             surface.set_buffer_scale(page.scale);
             buffer.attach_to(surface)?;

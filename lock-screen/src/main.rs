@@ -21,6 +21,10 @@ impl wiz_login::screen::Host for Lock {
         face.name = wiz_login::person::person().map_or_else(String::new, |person| person.name);
     }
 
+    fn ground(&self) -> Option<std::path::PathBuf> {
+        wiz_login::ground::own()
+    }
+
     fn start(
         &mut self,
         teller: wiz_login::asking::Teller,
