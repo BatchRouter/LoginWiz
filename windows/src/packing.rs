@@ -4,8 +4,8 @@ use windows::Win32::{
     Foundation::NTSTATUS,
     Security::{
         Authentication::Identity::{
-            KERB_INTERACTIVE_UNLOCK_LOGON, KERB_LOGON_SUBMIT_TYPE, LSA_STRING, LSA_UNICODE_STRING,
-            LsaConnectUntrusted, LsaDeregisterLogonProcess, LsaLookupAuthenticationPackage,
+            KERB_INTERACTIVE_UNLOCK_LOGON, KERB_LOGON_SUBMIT_TYPE, LSA_STRING, LsaConnectUntrusted,
+            LsaDeregisterLogonProcess, LsaLookupAuthenticationPackage,
         },
         Credentials::CredProtectW,
     },
@@ -34,37 +34,31 @@ pub fn pack(
     person: &[u16],
     password: &[u16],
 ) -> Option<Zeroizing<Vec<u8>>> {
-    let mut logon = KERB_INTERACTIVE_UNLOCK_LOGON::default();
-    logon.Logon.MessageType = kind;
-    let start = size_of::<KERB_INTERACTIVE_UNLOCK_LOGON>();
-    let mut end = start;
     let texts = [computer, person, password];
-    let places = [
-        &mut logon.Logon.LogonDomainName,
-        &mut logon.Logon.UserName,
-        &mut logon.Logon.Password,
-    ];
-    for (place, text) in places.into_iter().zip(texts) {
-        let length = u16::try_from(size_of_val(text)).ok()?;
-        *place = LSA_UNICODE_STRING {
-            Length: length,
-            MaximumLength: length,
-            Buffer: PWSTR(end as *mut u16),
-        };
-        end = end.checked_add(usize::from(length))?;
-    }
+    let mut start = size_of::<KERB_INTERACTIVE_UNLOCK_LOGON>();
+    let sizes = texts.iter().map(|text| size_of_val(*text));
+    let size = sizes.fold(start, usize::saturating_add);
     // All the room at once. A growing list leaves copies of the password behind.
-    let mut block = Zeroizing::new(Vec::with_capacity(end));
+    let mut block = Zeroizing::new(Vec::with_capacity(size));
     block.resize(start, 0);
-    // SAFETY: the block starts with exactly this much room. The parts of the
-    // structure that hold no value stay zero, because they are not copied as a
-    // value but written over zeros.
+    let logon = block.as_mut_ptr().cast::<KERB_INTERACTIVE_UNLOCK_LOGON>();
+    // SAFETY: the block starts with room for this structure. Each value is
+    // written on its own, so that the gaps between them stay zero.
     unsafe {
-        block
-            .as_mut_ptr()
-            .cast::<KERB_INTERACTIVE_UNLOCK_LOGON>()
-            .write_unaligned(logon)
-    };
+        (&raw mut (*logon).Logon.MessageType).write_unaligned(kind);
+        let places = [
+            &raw mut (*logon).Logon.LogonDomainName,
+            &raw mut (*logon).Logon.UserName,
+            &raw mut (*logon).Logon.Password,
+        ];
+        for (place, text) in places.into_iter().zip(texts) {
+            let length = u16::try_from(size_of_val(text)).ok()?;
+            (&raw mut (*place).Length).write_unaligned(length);
+            (&raw mut (*place).MaximumLength).write_unaligned(length);
+            (&raw mut (*place).Buffer).write_unaligned(PWSTR(start as *mut u16));
+            start = start.checked_add(usize::from(length))?;
+        }
+    }
     for text in texts {
         block.extend(text.iter().flat_map(|letter| letter.to_le_bytes()));
     }

@@ -1,7 +1,8 @@
 # For a computer that is thrown away afterwards: locks the screen and takes
 # pictures of it, which only Windows itself may do. Runs three times: as the
 # administrator who starts it, as the system in the background, and as the
-# system on the locked screen.
+# system on the locked screen. There it signs in with LoginWiz, first with a
+# wrong password and then with the right one, which it has made up before.
 param([string]$Out = 'target\pictures', [ValidateSet('lock', 'cross', 'look')][string]$Step = 'lock')
 $ErrorActionPreference = 'Stop'
 
@@ -19,6 +20,9 @@ public static class Screen {
     struct Started { public IntPtr process, thread; public int id, threadId; }
     [DllImport("user32.dll")] public static extern bool LockWorkStation();
     [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, int flags, IntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(int what, int x, int y, int data, IntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScanW(char letter);
     [DllImport("kernel32.dll")] public static extern int WTSGetActiveConsoleSessionId();
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     [DllImport("advapi32.dll", SetLastError = true)]
@@ -56,12 +60,16 @@ switch ($Step) {
         $Out = (New-Item $Out -ItemType Directory -Force).FullName
         # A server wants Ctrl+Alt+Delete first. Other versions do not.
         Set-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System DisableCAD 1
+        $password = 'Wiz' + [guid]::NewGuid().ToString('N')
+        Set-LocalUser $env:USERNAME -Password (ConvertTo-SecureString $password -AsPlainText -Force)
+        # Not next to the pictures, because those are kept.
+        $password | Set-Content $env:windir\Temp\wiz-look.txt
         [Screen]::LockWorkStation()
         Start-Sleep 5
         $run = New-ScheduledTaskAction -Execute powershell.exe -Argument ((Again cross) -replace '^\S+ ')
         Register-ScheduledTask wiz-look -Action $run -User SYSTEM -Force | Out-Null
         Start-ScheduledTask wiz-look
-        for ($i = 0; $i -lt 60 -and -not (Test-Path "$Out\done.txt"); $i++) { Start-Sleep 1 }
+        for ($i = 0; $i -lt 90 -and -not (Test-Path "$Out\done.txt"); $i++) { Start-Sleep 1 }
         Unregister-ScheduledTask wiz-look -Confirm:$false
         Get-ChildItem $Out | Select-Object Name, Length | Format-Table
         Get-Content "$Out\*.txt"
@@ -82,11 +90,44 @@ switch ($Step) {
                 [Screen]::keybd_event($Key, 0, 0, 0); [Screen]::keybd_event($Key, 0, 2, 0)
                 Start-Sleep -Milliseconds 400
             }
+            function Click($X, $Y) {
+                [Screen]::SetCursorPos($X, $Y) | Out-Null
+                Start-Sleep -Milliseconds 300
+                [Screen]::mouse_event(2, 0, 0, 0, 0); [Screen]::mouse_event(4, 0, 0, 0, 0)
+                Start-Sleep 2
+            }
+            function Send-Text($Text) {
+                foreach ($letter in $Text.ToCharArray()) {
+                    $key = [Screen]::VkKeyScanW($letter)
+                    if ($key -band 256) { [Screen]::keybd_event(0x10, 0, 0, 0) }
+                    [Screen]::keybd_event($key -band 255, 0, 0, 0)
+                    [Screen]::keybd_event($key -band 255, 0, 2, 0)
+                    if ($key -band 256) { [Screen]::keybd_event(0x10, 0, 2, 0) }
+                    Start-Sleep -Milliseconds 30
+                }
+            }
+            $password = Get-Content $env:windir\Temp\wiz-look.txt
+            Remove-Item $env:windir\Temp\wiz-look.txt
             Shot 1-locked
-            Key 0x1B; Start-Sleep 1; Key 0x20; Start-Sleep 3
+            Key 0x20; Start-Sleep 3
             Shot 2-opened
+            Click 512 500
+            Shot 3-options
+            # The way that was not chosen before.
+            Click 480 562
+            Shot 4-ours
+            Send-Text 'wrong'
+            Shot 5-typed
+            Key 0x0D; Start-Sleep 3
+            Shot 6-wrong
+            Key 0x0D; Start-Sleep 2
+            Shot 7-again
             Get-Process LogonUI | ForEach-Object { $_.Modules.ModuleName } |
                 Where-Object { $_ -match 'provider|cred' } | Set-Content "$Out\loaded.txt"
+            Send-Text $password
+            Key 0x0D; Start-Sleep 4
+            Shot 8-right
+            "Still locked: $([bool](Get-Process LogonUI -ErrorAction SilentlyContinue))" | Set-Content "$Out\result.txt"
         } catch { "$_" | Set-Content "$Out\look.txt" }
         'done' | Set-Content "$Out\done.txt"
     }
