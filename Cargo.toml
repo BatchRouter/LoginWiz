@@ -1,21 +1,20 @@
-[package]
-name = "wiz-lock"
+[workspace]
+members = ["lock-screen"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-description = "The lock screen of the Wiz desktop on Linux"
+rust-version = "1.92"
 license = "Apache-2.0"
+authors = ["BatchRouter"]
+repository = "https://github.com/BatchRouter/LoginWiz"
 publish = false
 
-[workspace]
+[workspace.dependencies]
+wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "6181c8c8d21b26e3f5947dc8c29698113410603b" }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-egui = { version = "0.34.3", default-features = false }
-libc = "0.2"
-smithay-client-toolkit = "0.20"
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "88a321cd643efb5a602453bf31d7c1ddab7afe04" }
-zeroize = "1.8"
-
-[lints.rust]
+[workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 
 [profile.dev]

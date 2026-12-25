@@ -18,9 +18,6 @@ mod face;
 #[cfg(target_os = "linux")]
 mod person;
 #[cfg(target_os = "linux")]
-#[path = "../../window-manager/src/raster.rs"]
-mod raster;
-#[cfg(target_os = "linux")]
 mod screen;
 #[cfg(target_os = "linux")]
 mod secret;

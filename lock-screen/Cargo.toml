@@ -1,0 +1,20 @@
+[package]
+name = "wiz-lock"
+description = "The lock screen of LoginWiz for Wayland desktops on Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+egui = { version = "0.34.3", default-features = false }
+libc = "0.2"
+smithay-client-toolkit = "0.20"
+wiz-ui.workspace = true
+zeroize = "1.8"
+
+[lints]
+workspace = true

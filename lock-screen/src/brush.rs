@@ -1,7 +1,9 @@
 //! Turns the face into the pixels of one screen.
 use egui::{Context, Pos2, RawInput, Rect, vec2};
 
-use crate::{face::Face, raster::Raster};
+use wiz_ui::raster::Raster;
+
+use crate::face::Face;
 
 pub struct Brush {
     context: Context,
@@ -11,7 +13,7 @@ pub struct Brush {
 impl Brush {
     pub fn new() -> Self {
         let context = Context::default();
-        wiz_ui::configure_product_local(&context, wiz_ui::Product::ShellWiz);
+        wiz_ui::configure_product_local(&context, wiz_ui::Product::LoginWiz);
         Self {
             context,
             raster: Raster::default(),
