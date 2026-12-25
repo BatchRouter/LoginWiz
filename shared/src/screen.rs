@@ -314,6 +314,11 @@ impl Screen {
         match heard {
             Heard::Said(kind, text) if kind.asks() => {
                 self.asked = Some(kind);
+                if self.face.mood == Mood::Checking {
+                    // One more question. The answer to the last one is sent,
+                    // and would become a part of the next.
+                    self.secret.clear();
+                }
                 let ask = if text.is_empty() || text.to_lowercase().contains("password") {
                     PASSWORD.to_owned()
                 } else {
