@@ -44,7 +44,7 @@ Windows loads `wiz_provider.dll`, a [credential provider](https://learn.microsof
 2. You type the password. The library encrypts it with `CredProtect`, so that only Windows can read it, and packs it with the name of the account.
 3. Windows checks it and shows what went wrong in the language of the computer.
 
-The library never learns whether a password is right before Windows says so, and it never signs in by itself. The typed text is wiped when it was sent, when it was wrong and when another account is chosen.
+Only Windows decides whether a password is right. The library never signs in by itself. The typed text is wiped when it was sent, when it was wrong and when another account is chosen.
 
 The library runs inside the sign-in screen, with the same rights as that screen, so a mistake in it could take the screen down. That is why it is small, draws nothing itself, uses no settings and no network, and is checked with rules that forbid the usual causes of a crash.
 

@@ -73,6 +73,9 @@ switch ($Step) {
         Unregister-ScheduledTask wiz-look -Confirm:$false
         Get-ChildItem $Out | Select-Object Name, Length | Format-Table
         Get-Content "$Out\*.txt"
+        if ("$(Get-Content "$Out\result.txt" -ErrorAction SilentlyContinue)" -ne 'wrong: locked, right: open') {
+            throw 'Signing in on the locked screen did not go as it should.'
+        }
     }
     'cross' {
         try { [Screen]::Cross((Again look)) } catch { "$_" | Set-Content "$Out\cross.txt" }
@@ -106,6 +109,12 @@ switch ($Step) {
                     Start-Sleep -Milliseconds 30
                 }
             }
+            # Windows ends this program when the screen opens.
+            function State {
+                $own = (Get-Process -Id $PID).SessionId
+                $screen = Get-Process LogonUI -ErrorAction SilentlyContinue | Where-Object SessionId -eq $own
+                if ($screen) { 'locked' } else { 'open' }
+            }
             $password = Get-Content $env:windir\Temp\wiz-look.txt
             Remove-Item $env:windir\Temp\wiz-look.txt
             Shot 1-locked
@@ -124,10 +133,10 @@ switch ($Step) {
             Shot 7-again
             Get-Process LogonUI | ForEach-Object { $_.Modules.ModuleName } |
                 Where-Object { $_ -match 'provider|cred' } | Set-Content "$Out\loaded.txt"
+            $wrong = State
             Send-Text $password
             Key 0x0D; Start-Sleep 4
-            Shot 8-right
-            "Still locked: $([bool](Get-Process LogonUI -ErrorAction SilentlyContinue))" | Set-Content "$Out\result.txt"
+            "wrong: $wrong, right: $(State)" | Set-Content "$Out\result.txt"
         } catch { "$_" | Set-Content "$Out\look.txt" }
         'done' | Set-Content "$Out\done.txt"
     }
