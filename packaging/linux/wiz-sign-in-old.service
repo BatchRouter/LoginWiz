@@ -1,0 +1,6 @@
+[Unit]
+Description=Bring back the old sign-in screen
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/wiz-sign-in-setup failed

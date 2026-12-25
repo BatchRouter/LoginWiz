@@ -54,6 +54,13 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      - name: Install, break and remove the sign-in screen
+        if: runner.os == 'Linux'
+        run: |
+          cargo build --locked -p wiz-greeter
+          packaging/linux/deb.sh target/debug/wiz-greeter target/package
+          sudo packaging/linux/test.sh target/package
+
       - name: Draw the screens
         if: runner.os == 'Linux'
         run: |
