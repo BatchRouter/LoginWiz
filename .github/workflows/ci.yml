@@ -54,6 +54,11 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      - name: Sign in through Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: packaging/windows/test.ps1
+
       - name: Draw the screens
         if: runner.os == 'Linux'
         run: |
