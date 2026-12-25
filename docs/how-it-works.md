@@ -5,7 +5,7 @@ On Linux two small programs ask for a password. `wiz-lock` runs as you, `wiz-gre
 ## Locking
 
 1. The program asks the window manager for a lock with the Wayland protocol `ext-session-lock-v1`. From then on the window manager shows nothing but the surfaces of this program.
-2. It draws one page per display, without the graphics card.
+2. It draws one page per display, without the graphics card. Behind the clock is a soft picture of the desktop when `~/.cache/loginwiz/ground` holds one: 96 by 54 points, from the top left, each with one byte for red, green and blue. The desktop makes that file. The lock screen opens no picture files itself, and takes its own colors when the length is not right.
 3. When the password is right, it tells the window manager to unlock, waits until that has arrived, and ends.
 
 Ending in any other way does not unlock. The window manager keeps the screen locked and can start the program again. In the ShellWiz session only the program that the window manager started itself can lock and unlock.
