@@ -17,8 +17,19 @@ fn main() -> std::process::ExitCode {
     use wiz_login::screen::{Cover, run};
 
     wiz_login::secret::keep_out();
-    if std::env::args_os().len() > 1 {
-        eprintln!("This program shows the sign-in screen. It takes no options.");
+    let options: Vec<_> = std::env::args_os().skip(1).collect();
+    if options == ["--forget"] {
+        // Before the plain sign-in of greetd, which cannot do this itself.
+        return match greetd::Greetd::connect() {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("greetd cannot be asked: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if !options.is_empty() {
+        eprintln!("This program shows the sign-in screen. Its only option is --forget.");
         return ExitCode::from(2);
     }
     let shown = sign_in::SignIn::new()

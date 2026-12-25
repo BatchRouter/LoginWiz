@@ -8,6 +8,8 @@ $log wiz-windows -- wiz-greeter && exit 0
 # A broken screen keeps nobody out. After a few tries systemd brings back the
 # old sign-in screen that wiz-sign-in-setup has noted.
 [ -f "$(cat /var/lib/loginwiz/before 2>/dev/null)" ] && exit 1
-# Without one, the plain sign-in of greetd takes its place.
+# Without one, the plain sign-in of greetd takes its place. It would be refused
+# while greetd still waits for the person who was asked when the screen broke.
+wiz-greeter --forget
 PATH=$PATH:/usr/sbin:/sbin
 exec agreety --cmd /bin/sh
