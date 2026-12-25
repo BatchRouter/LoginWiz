@@ -3,7 +3,7 @@
 # folder next to a made-up old sign-in screen, turns it on, breaks it, and
 # removes it again. The window manager of ShellWiz is made up here as well.
 set -u
-[ "${CI:-}${THROW_AWAY:-}" ] || { echo "This changes the sign-in of the computer. Set THROW_AWAY=1 if that is fine."; exit 1; }
+[ "${THROW_AWAY:-}" ] || { echo "This changes the sign-in of the computer. Set THROW_AWAY=1 if that is fine."; exit 1; }
 package=$(realpath "$1"/loginwiz_*.deb)
 link=/etc/systemd/system/display-manager.service
 bad=0

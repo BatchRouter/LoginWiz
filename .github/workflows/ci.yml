@@ -59,7 +59,8 @@ jobs:
         run: |
           cargo build --locked -p wiz-greeter
           packaging/linux/deb.sh target/debug/wiz-greeter target/package
-          sudo packaging/linux/test.sh target/package
+          sudo THROW_AWAY=1 packaging/linux/test.sh target/package
+
       - name: Sign in through Windows
         if: runner.os == 'Windows'
         shell: pwsh
