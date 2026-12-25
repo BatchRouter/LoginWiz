@@ -1,6 +1,12 @@
 #!/bin/sh
 # greetd starts this. It shows the sign-in screen in the window manager of
 # ShellWiz. What goes wrong is in the journal.
+plain=/var/lib/wiz-greeter/plain
+plain_sign_in() {
+    PATH=$PATH:/usr/sbin:/sbin
+    exec agreety --cmd /bin/sh
+}
+if [ -e "$plain" ] && rm "$plain"; then plain_sign_in; fi
 log=
 [ -S /run/systemd/journal/stdout ] && log="systemd-cat --identifier=wiz-sign-in"
 # shellcheck disable=SC2086
@@ -8,8 +14,8 @@ $log wiz-windows -- wiz-greeter && exit 0
 # A broken screen keeps nobody out. After a few tries systemd brings back the
 # old sign-in screen that wiz-sign-in-setup has noted.
 [ -f "$(cat /var/lib/loginwiz/before 2>/dev/null)" ] && exit 1
-# Without one, the plain sign-in of greetd takes its place. It would be refused
-# while greetd still waits for the person who was asked when the screen broke.
-wiz-greeter --forget
-PATH=$PATH:/usr/sbin:/sbin
-exec agreety --cmd /bin/sh
+# Without one, the plain sign-in of greetd takes its place. greetd may still wait
+# for the person who was asked when the screen broke, and would refuse everybody
+# else. It ends when this does, and systemd starts a new one.
+if touch "$plain"; then exit 1; fi
+plain_sign_in
