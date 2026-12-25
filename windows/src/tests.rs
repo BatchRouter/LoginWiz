@@ -7,15 +7,15 @@ use crate::{
 use std::{ffi::c_void, ptr::null_mut};
 use windows::Win32::{
     Foundation::{
-        CloseHandle, E_INVALIDARG, E_NOTIMPL, HANDLE, Identity_LocalUserProvider, LUID, NTSTATUS,
-        PROPERTYKEY, STATUS_LOGON_FAILURE, STATUS_SUCCESS,
+        CloseHandle, E_INVALIDARG, E_NOTIMPL, HANDLE, LUID, NTSTATUS, PROPERTYKEY, STATUS_SUCCESS,
     },
     Graphics::Gdi::DeleteObject,
     Security::{
         Authentication::Identity::{
-            Interactive, KERB_INTERACTIVE_UNLOCK_LOGON, KerbInteractiveLogon, LSA_STRING,
-            LsaConnectUntrusted, LsaDeregisterLogonProcess, LsaFreeReturnBuffer, LsaLogonUser,
+            KERB_INTERACTIVE_UNLOCK_LOGON, KerbInteractiveLogon, LSA_STRING, LsaConnectUntrusted,
+            LsaDeregisterLogonProcess, LsaFreeReturnBuffer, LsaLogonUser, SECURITY_LOGON_TYPE,
         },
+        Credentials::STATUS_LOGON_FAILURE,
         QUOTA_LIMITS, TOKEN_SOURCE,
     },
     Storage::EnhancedStorage::PKEY_Identity_QualifiedUserName,
@@ -26,7 +26,7 @@ use windows::Win32::{
         CREDENTIAL_PROVIDER_NO_DEFAULT, ICredentialProvider, ICredentialProviderCredential,
         ICredentialProviderCredential2, ICredentialProviderSetUserArray, ICredentialProviderUser,
         ICredentialProviderUser_Impl, ICredentialProviderUserArray,
-        ICredentialProviderUserArray_Impl,
+        ICredentialProviderUserArray_Impl, Identity_LocalUserProvider,
     },
 };
 use windows_core::{BOOL, GUID, HSTRING, Interface, PCWSTR, PSTR, PWSTR, Result, implement};
@@ -231,7 +231,7 @@ fn sign_in(tile: &ICredentialProviderCredential) -> Result<NTSTATUS> {
         Buffer: PSTR(origin.as_mut_ptr()),
     };
     let source = TOKEN_SOURCE {
-        SourceName: *b"wiz-test",
+        SourceName: b"wiz-test".map(|letter| letter as i8),
         ..Default::default()
     };
     let (mut link, mut token) = (HANDLE::default(), HANDLE::default());
@@ -249,7 +249,7 @@ fn sign_in(tile: &ICredentialProviderCredential) -> Result<NTSTATUS> {
         let result = LsaLogonUser(
             link,
             &origin,
-            Interactive,
+            SECURITY_LOGON_TYPE::Interactive,
             block.ulAuthenticationPackage,
             block.rgbSerialization.cast_const().cast(),
             block.cbSerialization,

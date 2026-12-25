@@ -6,7 +6,7 @@ use crate::{
     tile::{FIELDS, Person, Tile},
 };
 use windows::Win32::{
-    Foundation::{E_INVALIDARG, E_NOTIMPL, E_POINTER, Identity_LocalUserProvider},
+    Foundation::{E_INVALIDARG, E_NOTIMPL, E_POINTER},
     Security::Authentication::Identity::{
         KERB_LOGON_SUBMIT_TYPE, KerbInteractiveLogon, KerbWorkstationUnlockLogon,
     },
@@ -18,7 +18,7 @@ use windows::Win32::{
         CREDENTIAL_PROVIDER_USAGE_SCENARIO, ICredentialProvider, ICredentialProvider_Impl,
         ICredentialProviderCredential, ICredentialProviderEvents, ICredentialProviderSetUserArray,
         ICredentialProviderSetUserArray_Impl, ICredentialProviderUser,
-        ICredentialProviderUserArray,
+        ICredentialProviderUserArray, Identity_LocalUserProvider,
     },
 };
 use windows_core::{BOOL, PWSTR, Ref, Result, implement};
@@ -81,7 +81,8 @@ impl ICredentialProvider_Impl for Provider_Impl {
             pszLabel: text(field.label)?,
             guidFieldType: field.meaning,
         };
-        let place = room(1).inspect_err(|_| free(descriptor.pszLabel))?;
+        let place = room::<CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR>(1)
+            .inspect_err(|_| free(descriptor.pszLabel))?;
         // SAFETY: it is new room for one descriptor.
         unsafe { place.write(descriptor) };
         Ok(place)

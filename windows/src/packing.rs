@@ -87,8 +87,9 @@ pub fn protect(password: &Hidden) -> Result<Hidden> {
     let mut closed: Hidden = Zeroizing::new(vec![0; length as usize]);
     // SAFETY: the room is as long as Windows asked for.
     unsafe { CredProtectW(false, &open, PWSTR(closed.as_mut_ptr()), &mut length, None) }?;
-    let end = closed.iter().position(|letter| *letter == 0);
-    closed.truncate(end.unwrap_or(closed.len()));
+    if let Some(end) = closed.iter().position(|letter| *letter == 0) {
+        closed.truncate(end);
+    }
     Ok(closed)
 }
 
