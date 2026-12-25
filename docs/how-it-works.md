@@ -1,6 +1,6 @@
 # How it works
 
-Two small programs ask for a password. `wiz-lock` runs as you, `wiz-greeter` runs as the account of the login service. Neither has extra rights. They share what is drawn, how typed text is kept, and how questions and answers are handled.
+On Linux two small programs ask for a password. `wiz-lock` runs as you, `wiz-greeter` runs as the account of the login service. Neither has extra rights. They share what is drawn, how typed text is kept, and how questions and answers are handled.
 
 ## Locking
 
@@ -33,9 +33,24 @@ Only the answer "success" of greetd counts. `wiz-greeter` never decides by itsel
 - The window manager starts no other program here, and its shortcuts for apps and settings are off.
 - The last person and desktop are kept in `/var/lib/wiz-greeter`. Typed names are not kept.
 - Sleep, restart and shut down are asked from the login service of the system, which refuses while others are signed in.
-- When the window manager or the screen fails, `wiz-sign-in` shows the text sign-in of greetd.
+- When the window manager or the screen fails, `wiz-sign-in` ends with an error. After three times systemd starts `wiz-sign-in-setup failed`, which puts the old sign-in screen back. Without an old one, the text sign-in of greetd takes its place.
+- When the screen breaks in the middle, the next one first tells greetd to forget the person who was being asked.
 
-## Weak spots
+## On Windows
+
+Windows loads `wiz_provider.dll`, a [credential provider](https://learn.microsoft.com/en-us/windows/win32/secauthn/credential-providers-in-windows), into the program that draws its sign-in and lock screen.
+
+1. Windows says whose accounts are on the screen. The library offers a password field for each account of this computer. People with a Microsoft account or an account of a company do not get one yet.
+2. You type the password. The library encrypts it with `CredProtect`, so that only Windows can read it, and packs it with the name of the account.
+3. Windows checks it and shows what went wrong in the language of the computer.
+
+Only Windows decides whether a password is right. The library never signs in by itself. The typed text is wiped when it was sent, when it was wrong and when another account is chosen.
+
+The library runs inside the sign-in screen, with the same rights as that screen, so a mistake in it could take the screen down. That is why it is small, draws nothing itself, uses no settings and no network, and is checked with rules that forbid the usual causes of a crash.
+
+`setup.ps1` puts it in the program folder, where only administrators can change files, and adds two entries to the registry. The ways to sign in that come with Windows stay.
+
+## Weak spots of the Linux programs
 
 - Accounts without a password open at once, because PAM lets them in.
 - A program that already runs as you can stop the lock screen. The screen stays locked, but this can be used to keep you out. It could also change how your session starts the lock screen.
@@ -44,8 +59,10 @@ Only the answer "success" of greetd counts. `wiz-greeter` never decides by itsel
 - PAM decides how long a wrong password takes. LoginWiz adds no wait of its own, except 3 seconds when PAM gives up without asking for anything.
 - An expired account can still unlock. It was in use when the screen was locked.
 - The sign-in screen shows the names of all people on the computer to everyone who can see it.
-- When greetd itself does not start, there is no sign-in screen on that terminal. The other terminals, Ctrl+Alt+F1 to F6, still have one.
+- A screen that hangs instead of ending does not bring the old one back. The other terminals, Ctrl+Alt+F1 to F6, still let you in.
 
 ## What a reviewer should look at first
 
 [`check.rs`](../lock-screen/src/check.rs) talks to PAM and has most of the `unsafe` code. [`asking.rs`](../lock-screen/src/asking.rs) decides what counts as the right person. [`secret.rs`](../shared/src/secret.rs) holds the typed text. `open` in [`screen.rs`](../shared/src/screen.rs) is the only place that unlocks. [`greetd.rs`](../sign-in/src/greetd.rs) is the talk with greetd.
+
+For Windows, [`packing.rs`](../windows/src/packing.rs) makes the block that Windows checks, and [`tile.rs`](../windows/src/tile.rs) keeps the typed text.

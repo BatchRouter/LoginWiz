@@ -1,0 +1,17 @@
+[Unit]
+Description=Sign-in screen
+After=systemd-user-sessions.service plymouth-quit-wait.service getty@tty7.service
+Conflicts=getty@tty7.service
+# When it ends three times within five minutes, the old screen comes back.
+StartLimitIntervalSec=300
+StartLimitBurst=3
+OnFailure=wiz-sign-in-old.service
+
+[Service]
+ExecStart=/usr/sbin/greetd --config /usr/share/loginwiz/greetd.toml
+IgnoreSIGPIPE=no
+SendSIGHUP=yes
+TimeoutStopSec=30s
+KeyringMode=shared
+Restart=always
+RestartSec=1

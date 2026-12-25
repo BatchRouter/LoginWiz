@@ -1,4 +1,4 @@
-# Lets greetd show the sign-in screen of LoginWiz. Goes to /etc/greetd/config.toml.
+# Lets greetd show the sign-in screen of LoginWiz.
 [terminal]
 vt = 7
 

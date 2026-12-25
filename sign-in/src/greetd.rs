@@ -121,10 +121,14 @@ fn ask(stream: &mut (impl Read + Write), request: &Request) -> io::Result<Respon
 pub struct Greetd(Arc<Mutex<UnixStream>>);
 
 impl Greetd {
+    /// Whatever a screen before this one has begun is forgotten. greetd keeps it
+    /// when that screen broke, and would refuse the next person.
     pub fn connect() -> io::Result<Self> {
         let missing = || io::Error::other("greetd did not start this program");
         let path = PathBuf::from(std::env::var_os(SOCKET).ok_or_else(missing)?);
-        Ok(Self::new(UnixStream::connect(path)?))
+        let mut stream = UnixStream::connect(path)?;
+        cancel(&mut stream)?;
+        Ok(Self::new(stream))
     }
 
     fn new(stream: UnixStream) -> Self {

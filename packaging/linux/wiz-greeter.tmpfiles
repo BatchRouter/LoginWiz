@@ -1,3 +1,3 @@
 # Who signed in last. Goes to /usr/lib/tmpfiles.d/wiz-greeter.conf.
-# The account is the one in /etc/greetd/config.toml.
+# The account is the one in greetd.toml.
 d /var/lib/wiz-greeter 0700 _greetd _greetd -
