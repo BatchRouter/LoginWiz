@@ -1,0 +1,9 @@
+# Lets greetd show the sign-in screen of LoginWiz. Goes to /etc/greetd/config.toml.
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/bin/wiz-sign-in"
+# The account that the greetd package has made. Debian and Ubuntu call it
+# "_greetd", most others "greeter".
+user = "_greetd"

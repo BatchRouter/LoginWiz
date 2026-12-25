@@ -1,6 +1,6 @@
-# How the lock screen works
+# How it works
 
-`wiz-lock` is a small program that runs as you, without extra rights.
+Two small programs ask for a password. `wiz-lock` runs as you, `wiz-greeter` runs as the account of the login service. Neither has extra rights. They share what is drawn, how typed text is kept, and how questions and answers are handled.
 
 ## Locking
 
@@ -10,7 +10,7 @@
 
 Ending in any other way does not unlock. The window manager keeps the screen locked and can start the program again. In the ShellWiz session only the program that the window manager started itself can lock and unlock.
 
-## Checking a password
+## Checking a password on the lock screen
 
 The program starts itself a second time with `--check`. This second process talks to PAM with the rules in `/etc/pam.d/wiz-lock`, so nothing that PAM loads runs in the process that holds the lock.
 
@@ -21,6 +21,20 @@ The two processes talk over pipes. Each question of PAM is one line, and each an
 - Typed text has one fixed place in memory, which stays out of the swap file where the system allows it. It is wiped after each try, and after 30 seconds without a key.
 - Neither process leaves a crash file. Once they run, Linux does not let other programs of the same person read their memory.
 
+## Signing in
+
+1. The login service greetd starts `wiz-sign-in`, which starts the window manager with `wiz-greeter` as its only program.
+2. `wiz-greeter` tells greetd who wants to sign in. greetd talks to PAM and passes its questions on. The answers go back over a private socket.
+3. When greetd says that everything was right, `wiz-greeter` names the chosen desktop and ends. greetd then starts that desktop as this person.
+
+Only the answer "success" of greetd counts. `wiz-greeter` never decides by itself who gets in, and could not start a desktop without greetd.
+
+- People come from the list of accounts, in the range that the system uses for people. Desktops come from the folders `wayland-sessions` and `xsessions`, which only an administrator can change.
+- The window manager starts no other program here, and its shortcuts for apps and settings are off.
+- The last person and desktop are kept in `/var/lib/wiz-greeter`. Typed names are not kept.
+- Sleep, restart and shut down are asked from the login service of the system, which refuses while others are signed in.
+- When the window manager or the screen fails, `wiz-sign-in` shows the text sign-in of greetd.
+
 ## Weak spots
 
 - Accounts without a password open at once, because PAM lets them in.
@@ -29,7 +43,9 @@ The two processes talk over pipes. Each question of PAM is one line, and each an
 - The number of dots shows how long a short password is.
 - PAM decides how long a wrong password takes. LoginWiz adds no wait of its own, except 3 seconds when PAM gives up without asking for anything.
 - An expired account can still unlock. It was in use when the screen was locked.
+- The sign-in screen shows the names of all people on the computer to everyone who can see it.
+- When greetd itself does not start, there is no sign-in screen on that terminal. The other terminals, Ctrl+Alt+F1 to F6, still have one.
 
 ## What a reviewer should look at first
 
-[`check.rs`](../lock-screen/src/check.rs) talks to PAM and has most of the `unsafe` code. [`asking.rs`](../lock-screen/src/asking.rs) decides what counts as the right person. [`secret.rs`](../lock-screen/src/secret.rs) holds the typed text. `open` in [`screen.rs`](../lock-screen/src/screen.rs) is the only place that unlocks.
+[`check.rs`](../lock-screen/src/check.rs) talks to PAM and has most of the `unsafe` code. [`asking.rs`](../lock-screen/src/asking.rs) decides what counts as the right person. [`secret.rs`](../shared/src/secret.rs) holds the typed text. `open` in [`screen.rs`](../shared/src/screen.rs) is the only place that unlocks. [`greetd.rs`](../sign-in/src/greetd.rs) is the talk with greetd.

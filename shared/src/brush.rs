@@ -3,7 +3,7 @@ use egui::{Context, Pos2, RawInput, Rect, vec2};
 
 use wiz_ui::raster::Raster;
 
-use crate::face::Face;
+use crate::face::{Action, Face};
 
 pub struct Brush {
     context: Context,
@@ -21,7 +21,14 @@ impl Brush {
     }
 
     /// Fills all of `out`, which has four bytes for each of the `size` pixels.
-    pub fn draw(&mut self, face: &Face, size: [usize; 2], scale: f32, out: &mut [u8]) {
+    /// Returns where it can be clicked.
+    pub fn draw(
+        &mut self,
+        face: &Face,
+        size: [usize; 2],
+        scale: f32,
+        out: &mut [u8],
+    ) -> Vec<(Rect, Action)> {
         let points = vec2(size[0] as f32, size[1] as f32) / scale;
         let mut input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, points)),
@@ -29,12 +36,14 @@ impl Brush {
         };
         let viewport = input.viewports.entry(input.viewport_id).or_default();
         viewport.native_pixels_per_point = Some(scale);
-        let output = self.context.run_ui(input, |ui| face.show(ui));
+        let mut places = Vec::new();
+        let output = self.context.run_ui(input, |ui| places = face.show(ui));
         self.raster.update(&output.textures_delta);
         let shapes = self.context.tessellate(output.shapes, scale);
         self.raster.draw(out, size, scale, &shapes);
         let palette = wiz_ui::palette(&self.context);
         under(out, size, [palette.panel, palette.bg]);
+        places
     }
 }
 
@@ -116,6 +125,18 @@ mod tests {
                 face(Mood::Wrong("That was not right. Try again.".into()), 0),
                 1.0,
             ),
+            (
+                "sign-in",
+                Face {
+                    people: true,
+                    session: "ShellWiz".into(),
+                    power: true,
+                    caps: false,
+                    layout: String::new(),
+                    ..face(Mood::Ready, 9)
+                },
+                1.0,
+            ),
         ];
         for (name, face, scale) in shots {
             let size = [1280, 720].map(|side| (side as f32 * scale) as usize);
@@ -125,7 +146,7 @@ mod tests {
             for pixel in out.as_chunks::<4>().0 {
                 text.extend([pixel[2], pixel[1], pixel[0]]);
             }
-            std::fs::write(format!("{folder}/lock-{name}.ppm"), text).unwrap();
+            std::fs::write(format!("{folder}/{name}.ppm"), text).unwrap();
         }
     }
 }
