@@ -14,7 +14,7 @@ LoginWiz should look and feel the same on every system, as far as each system al
 Linux lets a program draw both screens.
 
 1. The lock screen. It works. The picture of the desktop, the player and notifications are missing.
-2. The sign-in screen, started by the login service [greetd](https://git.sr.ht/~kennylevinsen/greetd). greetd checks the password and starts the session, and LoginWiz draws the screen. It works in our tests. A package that sets it up, brings back the old sign-in screen when greetd fails, and can be removed again is missing.
+2. The sign-in screen, started by the login service [greetd](https://git.sr.ht/~kennylevinsen/greetd). greetd checks the password and starts the session, and LoginWiz draws the screen. It works in our tests. The package sets it up, brings back the old sign-in screen when ours fails, and can be removed again. Nobody has used it on a real computer yet.
 3. Security keys through `pam-u2f`, and fingerprints through `fprintd`.
 4. A window that asks for the administrator password.
 
@@ -22,8 +22,10 @@ Linux lets a program draw both screens.
 
 Windows draws its own sign-in and lock screen. A program can add a [credential provider](https://learn.microsoft.com/en-us/windows/win32/secauthn/credential-providers-in-windows), which is one more way to sign in on that screen, with its own picture and fields. It can serve both sign-in and unlocking.
 
-1. A credential provider for local accounts.
-2. Security keys.
+1. A credential provider for accounts of this computer. It works in our tests, where Windows accepts the right password and refuses a wrong one. Nobody has seen it on a real sign-in screen yet.
+2. Microsoft accounts and accounts of a company.
+3. An installer that adds it and takes it away.
+4. Security keys.
 
 Microsoft advises to keep at least one of its own providers, so that you can always get in. LoginWiz will not hide them.
 
