@@ -11,7 +11,7 @@ use windows::Win32::{
     },
 };
 use windows_core::{PSTR, PWSTR, Result};
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 /// Text that is wiped when it is no longer needed.
 pub type Hidden = Zeroizing<Vec<u16>>;
@@ -112,13 +112,4 @@ pub fn checker() -> Result<u32> {
         found.ok()?;
     }
     Ok(number)
-}
-
-/// Wipes memory that was made for Windows and that it will not get.
-///
-/// # Safety
-/// `place` has to have room for `length` bytes.
-pub unsafe fn wipe(place: *mut u8, length: usize) {
-    // SAFETY: the caller promises it.
-    unsafe { std::slice::from_raw_parts_mut(place, length) }.zeroize();
 }

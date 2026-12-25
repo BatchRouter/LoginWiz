@@ -1,6 +1,6 @@
 # How it works
 
-Two small programs ask for a password. `wiz-lock` runs as you, `wiz-greeter` runs as the account of the login service. Neither has extra rights. They share what is drawn, how typed text is kept, and how questions and answers are handled.
+On Linux two small programs ask for a password. `wiz-lock` runs as you, `wiz-greeter` runs as the account of the login service. Neither has extra rights. They share what is drawn, how typed text is kept, and how questions and answers are handled.
 
 ## Locking
 
@@ -35,7 +35,21 @@ Only the answer "success" of greetd counts. `wiz-greeter` never decides by itsel
 - Sleep, restart and shut down are asked from the login service of the system, which refuses while others are signed in.
 - When the window manager or the screen fails, `wiz-sign-in` shows the text sign-in of greetd.
 
-## Weak spots
+## On Windows
+
+Windows loads `wiz_provider.dll`, a [credential provider](https://learn.microsoft.com/en-us/windows/win32/secauthn/credential-providers-in-windows), into the program that draws its sign-in and lock screen.
+
+1. Windows says whose accounts are on the screen. The library offers a password field for each account of this computer. People with a Microsoft account or an account of a company do not get one yet.
+2. You type the password. The library encrypts it with `CredProtect`, so that only Windows can read it, and packs it with the name of the account.
+3. Windows checks it and shows what went wrong in the language of the computer.
+
+The library never learns whether a password is right before Windows says so, and it never signs in by itself. The typed text is wiped when it was sent, when it was wrong and when another account is chosen.
+
+The library runs inside the sign-in screen, with the same rights as that screen, so a mistake in it could take the screen down. That is why it is small, draws nothing itself, uses no settings and no network, and is checked with rules that forbid the usual causes of a crash.
+
+`setup.ps1` puts it in the program folder, where only administrators can change files, and adds two entries to the registry. The ways to sign in that come with Windows stay.
+
+## Weak spots of the Linux programs
 
 - Accounts without a password open at once, because PAM lets them in.
 - A program that already runs as you can stop the lock screen. The screen stays locked, but this can be used to keep you out. It could also change how your session starts the lock screen.
@@ -49,3 +63,5 @@ Only the answer "success" of greetd counts. `wiz-greeter` never decides by itsel
 ## What a reviewer should look at first
 
 [`check.rs`](../lock-screen/src/check.rs) talks to PAM and has most of the `unsafe` code. [`asking.rs`](../lock-screen/src/asking.rs) decides what counts as the right person. [`secret.rs`](../shared/src/secret.rs) holds the typed text. `open` in [`screen.rs`](../shared/src/screen.rs) is the only place that unlocks. [`greetd.rs`](../sign-in/src/greetd.rs) is the talk with greetd.
+
+For Windows, [`packing.rs`](../windows/src/packing.rs) makes the block that Windows checks, and [`tile.rs`](../windows/src/tile.rs) keeps the typed text.

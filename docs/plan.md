@@ -22,8 +22,10 @@ Linux lets a program draw both screens.
 
 Windows draws its own sign-in and lock screen. A program can add a [credential provider](https://learn.microsoft.com/en-us/windows/win32/secauthn/credential-providers-in-windows), which is one more way to sign in on that screen, with its own picture and fields. It can serve both sign-in and unlocking.
 
-1. A credential provider for local accounts.
-2. Security keys.
+1. A credential provider for accounts of this computer. It works in our tests, where Windows accepts the right password and refuses a wrong one. Nobody has seen it on a real sign-in screen yet.
+2. Microsoft accounts and accounts of a company.
+3. An installer that adds it and takes it away.
+4. Security keys.
 
 Microsoft advises to keep at least one of its own providers, so that you can always get in. LoginWiz will not hide them.
 
