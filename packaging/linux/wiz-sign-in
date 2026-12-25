@@ -2,8 +2,9 @@
 # greetd starts this. It shows the sign-in screen in the window manager of
 # ShellWiz. When that does not work, the plain sign-in of greetd takes its place,
 # so that a broken screen keeps nobody out. What goes wrong is in the journal.
-if systemd-cat --identifier=wiz-sign-in wiz-windows -- wiz-greeter; then
-    exit 0
-fi
+log=
+[ -S /run/systemd/journal/stdout ] && log="systemd-cat --identifier=wiz-sign-in"
+# shellcheck disable=SC2086
+$log wiz-windows -- wiz-greeter && exit 0
 PATH=$PATH:/usr/sbin:/sbin
 exec agreety --cmd /bin/sh
