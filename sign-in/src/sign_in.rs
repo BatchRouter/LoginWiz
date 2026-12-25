@@ -106,6 +106,8 @@ impl Host for SignIn {
             Action::Sleep => power("suspend", "The computer can’t sleep right now."),
             Action::Restart => power("reboot", "The computer can’t restart right now."),
             Action::ShutDown => power("poweroff", "The computer can’t shut down right now."),
+            // Nobody is signed in yet, so no desktop plays a song.
+            Action::Song(_) => Done::Nothing,
         }
     }
 }

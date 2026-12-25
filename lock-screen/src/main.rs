@@ -25,6 +25,10 @@ impl wiz_login::screen::Host for Lock {
         wiz_login::ground::own()
     }
 
+    fn news(&self) -> Option<std::path::PathBuf> {
+        wiz_login::news::own()
+    }
+
     fn start(
         &mut self,
         teller: wiz_login::asking::Teller,
