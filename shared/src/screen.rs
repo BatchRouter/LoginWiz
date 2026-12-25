@@ -58,6 +58,7 @@ use crate::{
     brush::Brush,
     face::{Action, Face, Mood},
     ground::Ground,
+    news::{News, Wire},
     secret::Secret,
 };
 
@@ -99,6 +100,11 @@ pub trait Host {
 
     /// The file with the soft picture behind everything.
     fn ground(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// Where the desktop says what it plays and what arrived.
+    fn news(&self) -> Option<PathBuf> {
         None
     }
 
@@ -169,6 +175,7 @@ struct Screen {
 
     host: Box<dyn Host>,
     ground: Option<Ground>,
+    wire: Option<Wire>,
     face: Face,
     secret: Secret,
     typed: Instant,
@@ -195,7 +202,11 @@ pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
         Cover::Lock => Holder::Lock(SessionLockState::new(&globals, &queue).lock(&queue)?),
         Cover::Top => Holder::Top(LayerShell::bind(&globals, &queue)?),
     };
+    // The language of the date is set here, before a second thread starts.
+    let (time, date) = crate::person::now();
     let mut face = Face {
+        time,
+        date,
         ask: PASSWORD.into(),
         ..Face::default()
     };
@@ -229,6 +240,7 @@ pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
         shift: false,
         host,
         ground,
+        wire: None,
         face,
         secret: Secret::new(),
         typed: Instant::now(),
@@ -249,6 +261,18 @@ pub fn run(cover: Cover, host: Box<dyn Host>) -> Result<(), Problem> {
         TimeoutAction::ToDuration(state.tick())
     })?;
     state.start();
+    if let Some(place) = state.host.news() {
+        let (tell, arrived) = channel();
+        handle.insert_source(arrived, |news, (), state| {
+            if let Told::Msg(news) = news {
+                state.arrived(news);
+            }
+        })?;
+        match Wire::follow(place, move |news| tell.send(news).is_ok()) {
+            Ok(wire) => state.wire = Some(wire),
+            Err(error) => eprintln!("Nothing from the desktop can be shown: {error}"),
+        }
+    }
     loop {
         event_loop.dispatch(None, &mut state)?;
         if let Some(end) = state.end {
@@ -280,6 +304,18 @@ impl Screen {
                 page.dirty = true;
             }
         }
+    }
+
+    fn arrived(&mut self, news: News) {
+        self.change(|face| {
+            face.news = news;
+            // The keyboard goes back to the field when its button is gone.
+            if let Some(focus) = face.focus
+                && !face.actions().contains(&focus)
+            {
+                face.focus = None;
+            }
+        });
     }
 
     fn count(&mut self) {
@@ -394,6 +430,12 @@ impl Screen {
     }
 
     fn act(&mut self, action: Action) {
+        if let Action::Song(press) = action {
+            if let Some(wire) = &self.wire {
+                wire.press(press);
+            }
+            return;
+        }
         let power = matches!(action, Action::Sleep | Action::Restart | Action::ShutDown);
         if self.face.mood == Mood::Checking && !power {
             return;
@@ -738,11 +780,7 @@ impl SeatHandler for Screen {
                 Err(error) => eprintln!("The keyboard cannot be used: {error}"),
             }
         }
-        // A lock screen has nothing to click.
-        if capability == Capability::Pointer
-            && self.pointer.is_none()
-            && matches!(self.holder, Holder::Top(_))
-        {
+        if capability == Capability::Pointer && self.pointer.is_none() {
             let surface = self.compositor.create_surface(queue);
             let shm = self.shm.wl_shm().clone();
             let theme = ThemeSpec::default();

@@ -139,6 +139,48 @@ mod tests {
         }
     }
 
+    fn news() -> crate::news::News {
+        use crate::news::{News, Note, Song};
+        let note = |app: &str, count, text: &str| Note {
+            app: app.into(),
+            count,
+            text: text.into(),
+        };
+        let long = "Lunch at twelve, and then a very long walk around the lake with everybody";
+        News {
+            song: Some(Song {
+                title: "A song with a title that is far too long for its place".into(),
+                artist: "The Loop".into(),
+                plays: true,
+                before: true,
+                toggle: true,
+                after: true,
+            }),
+            notes: vec![
+                note("Messages", 2, long),
+                note("Calendar", 1, ""),
+                note("Mail", 3, ""),
+                note("Backup", 1, ""),
+            ],
+        }
+    }
+
+    #[test]
+    fn news_fits_on_every_screen() {
+        let face = Face {
+            news: news(),
+            ..Face::default()
+        };
+        let mut brush = Brush::new();
+        for size in [[1, 1], [200, 100], [320, 1200], [1366, 768], [3000, 300]] {
+            let mut out = vec![0; size[0] * size[1] * 4];
+            let places = brush.draw(&face, None, size, 1.0, &mut out);
+            let screen = Rect::from_min_size(Pos2::ZERO, vec2(size[0] as f32, size[1] as f32));
+            assert!(places.iter().all(|(place, _)| screen.contains_rect(*place)));
+            assert_eq!(places.len(), if size[1] > 700 { 3 } else { 0 }, "{size:?}");
+        }
+    }
+
     /// `cargo test -- --ignored picture` writes what the screen looks like.
     #[test]
     #[ignore = "makes pictures to look at"]
@@ -165,6 +207,15 @@ mod tests {
                 1.0,
             ),
             (
+                "news",
+                Face {
+                    news: news(),
+                    focus: Some(crate::face::Action::Song(crate::news::Press::Toggle)),
+                    ..face(Mood::Ready, 0)
+                },
+                1.0,
+            ),
+            (
                 "sign-in",
                 Face {
                     people: true,
@@ -180,7 +231,7 @@ mod tests {
         for (name, face, scale) in shots {
             let size = [1280, 720].map(|side| (side as f32 * scale) as usize);
             let mut out = vec![0; size[0] * size[1] * 4];
-            let ground = (name == "ground").then(Ground::pretend);
+            let ground = ["ground", "news"].contains(&name).then(Ground::pretend);
             Brush::new().draw(&face, ground.as_ref(), size, scale, &mut out);
             let mut text = format!("P6 {} {} 255\n", size[0], size[1]).into_bytes();
             for pixel in out.as_chunks::<4>().0 {

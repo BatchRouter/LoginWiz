@@ -1,4 +1,7 @@
 //! What the lock screen and the sign-in screen look like.
+mod news;
+
+use crate::news::{News, Press};
 use egui::{Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, StrokeKind, Ui, pos2, vec2};
 
 const FIELD: egui::Vec2 = vec2(300.0, 44.0);
@@ -18,7 +21,7 @@ pub enum Mood {
     Wrong(String),
 }
 
-/// What can be done besides typing. A lock screen offers none of it.
+/// What can be done besides typing. A lock screen offers only the song.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     PersonBefore,
@@ -28,6 +31,8 @@ pub enum Action {
     Sleep,
     Restart,
     ShutDown,
+    /// The player that runs on the desktop.
+    Song(Press),
 }
 
 impl Action {
@@ -60,6 +65,7 @@ pub struct Face {
     pub session: String,
     /// The computer can be turned off here.
     pub power: bool,
+    pub news: News,
     /// Under the mouse.
     pub hover: Option<Action>,
     /// Chosen with the keyboard. Without one, keys go to the field.
@@ -79,6 +85,7 @@ impl Face {
         if self.power {
             all.extend(Action::POWER.map(|(action, _)| action));
         }
+        all.extend(self.news.presses().into_iter().map(Action::Song));
         all
     }
 
@@ -126,6 +133,8 @@ impl Face {
             let text = "Caps Lock is on";
             line(y + 68.0, text, font(14.0, 450.0), palette.text);
         }
+        self.notes(ui, top + 88.0, y - 76.0);
+        places.extend(self.player(ui, y + 88.0));
         let mut right = area.right() - EDGE;
         let bottom = area.bottom() - EDGE;
         if !self.layout.is_empty() {

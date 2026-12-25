@@ -6,6 +6,7 @@ pub mod asking;
 mod brush;
 pub mod face;
 pub mod ground;
+pub mod news;
 pub mod person;
 pub mod screen;
 pub mod secret;

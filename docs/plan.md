@@ -13,7 +13,7 @@ LoginWiz should look and feel the same on every system, as far as each system al
 
 Linux lets a program draw both screens.
 
-1. The lock screen. It works. It can show a soft picture of the desktop behind the clock. The player and notifications are missing.
+1. The lock screen. It works. It can show a soft picture of the desktop, the song that plays and what arrived while it was locked.
 2. The sign-in screen, started by the login service [greetd](https://git.sr.ht/~kennylevinsen/greetd). greetd checks the password and starts the session, and LoginWiz draws the screen. It works in our tests. The package sets it up, brings back the old sign-in screen when ours fails, and can be removed again. Nobody has used it on a real computer yet.
 3. Security keys through `pam-u2f`, and fingerprints through `fprintd`.
 4. A window that asks for the administrator password.

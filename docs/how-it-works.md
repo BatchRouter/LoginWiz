@@ -10,6 +10,22 @@ On Linux two small programs ask for a password. `wiz-lock` runs as you, `wiz-gre
 
 Ending in any other way does not unlock. The window manager keeps the screen locked and can start the program again. In the ShellWiz session only the program that the window manager started itself can lock and unlock.
 
+## Music and notifications on the lock screen
+
+The desktop decides what may be seen while the screen is locked. It listens on the socket `$XDG_RUNTIME_DIR/loginwiz/news`, which only the same person can open. The lock screen connects to it and tries again every 3 seconds when nobody is there.
+
+Whenever something changes, the desktop sends the whole state as lines of text with tabs between the parts:
+
+```text
+song	pbta	Title	Artist
+note	2	App	Text of the newest one
+end
+```
+
+The letters of a song say that it plays (`p`) and which buttons work: back (`b`), play and pause (`t`) and forward (`a`). A `note` has the number of notifications of one app, the newest app first. Its text is empty when only the app may be seen. The lock screen sends back `before`, `toggle` or `after` when a button is pressed.
+
+Unknown lines are left out. Texts are cut to 120 letters without control characters, at most 8 apps are kept, and a state longer than 16 KB ends the connection. Nothing on this socket can unlock the screen.
+
 ## Checking a password on the lock screen
 
 The program starts itself a second time with `--check`. This second process talks to PAM with the rules in `/etc/pam.d/wiz-lock`, so nothing that PAM loads runs in the process that holds the lock.
