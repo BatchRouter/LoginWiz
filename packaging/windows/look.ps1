@@ -96,7 +96,7 @@ switch ($Step) {
                 [Screen]::mouse_event(2, 0, 0, 0, 0); [Screen]::mouse_event(4, 0, 0, 0, 0)
                 Start-Sleep 2
             }
-            function Type($Text) {
+            function Send-Text($Text) {
                 foreach ($letter in $Text.ToCharArray()) {
                     $key = [Screen]::VkKeyScanW($letter)
                     if ($key -band 256) { [Screen]::keybd_event(0x10, 0, 0, 0) }
@@ -114,9 +114,9 @@ switch ($Step) {
             Click 512 500
             Shot 3-options
             # The way that was not chosen before.
-            Click 540 540
+            Click 480 562
             Shot 4-ours
-            Type 'wrong'
+            Send-Text 'wrong'
             Shot 5-typed
             Key 0x0D; Start-Sleep 3
             Shot 6-wrong
@@ -124,7 +124,7 @@ switch ($Step) {
             Shot 7-again
             Get-Process LogonUI | ForEach-Object { $_.Modules.ModuleName } |
                 Where-Object { $_ -match 'provider|cred' } | Set-Content "$Out\loaded.txt"
-            Type $password
+            Send-Text $password
             Key 0x0D; Start-Sleep 4
             Shot 8-right
             "Still locked: $([bool](Get-Process LogonUI -ErrorAction SilentlyContinue))" | Set-Content "$Out\result.txt"
