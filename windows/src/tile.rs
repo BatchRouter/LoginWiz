@@ -39,12 +39,14 @@ pub struct Field {
     state: CREDENTIAL_PROVIDER_FIELD_INTERACTIVE_STATE,
 }
 
+/// What Windows calls this way among all the ways to sign in.
+const NAME: &str = "LoginWiz";
+
 /// In the order that Windows shows them. The number of a field is its place.
 pub const FIELDS: [Field; 4] = [
-    // What Windows calls this way among all the ways to sign in.
     Field {
         kind: CPFT_SMALL_TEXT,
-        label: "LoginWiz",
+        label: NAME,
         meaning: CPFG_CREDENTIAL_PROVIDER_LABEL,
         shown: CPFS_HIDDEN,
         state: CPFIS_NONE,
@@ -93,7 +95,7 @@ pub struct Tile {
 }
 
 impl Tile {
-    pub fn new(kind: KERB_LOGON_SUBMIT_TYPE, person: Person) -> ICredentialProviderCredential2 {
+    pub fn make(kind: KERB_LOGON_SUBMIT_TYPE, person: Person) -> ICredentialProviderCredential2 {
         Self {
             kind,
             person,
@@ -174,7 +176,7 @@ impl ICredentialProviderCredential_Impl for Tile_Impl {
 
     fn GetStringValue(&self, field: u32) -> Result<PWSTR> {
         match field {
-            LABEL => text(FIELDS[LABEL as usize].label),
+            LABEL => text(NAME),
             // Windows never gets the typed password back this way.
             PASSWORD => text(""),
             _ => Err(E_INVALIDARG.into()),

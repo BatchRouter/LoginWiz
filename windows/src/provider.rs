@@ -122,7 +122,7 @@ impl Provider {
         };
         let people = self.people.get().into_iter();
         people
-            .map(|person| Tile::new(kind, person).into())
+            .map(|person| Tile::make(kind, person).into())
             .collect()
     }
 }
