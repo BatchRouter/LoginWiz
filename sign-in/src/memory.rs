@@ -35,9 +35,7 @@ impl Memory {
     }
 
     fn save_in(&self, folder: &Path) -> io::Result<()> {
-        let new = folder.join("last.new");
-        fs::write(&new, serde_json::to_vec(self)?)?;
-        fs::rename(new, folder.join("last.json"))
+        wiz_base::save::replace(&folder.join("last.json"), &serde_json::to_vec(self)?)
     }
 }
 
