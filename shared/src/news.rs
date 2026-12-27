@@ -64,9 +64,7 @@ pub fn own() -> Option<PathBuf> {
 
 /// One line without anything that is no letter.
 fn clean(text: &str) -> String {
-    let plain = |letter: char| if letter.is_control() { ' ' } else { letter };
-    let text: String = text.chars().take(LETTERS).map(plain).collect();
-    text.trim().to_owned()
+    crate::asking::line(text, LETTERS)
 }
 
 impl News {
@@ -249,6 +247,9 @@ mod tests {
         assert_eq!(song.title.len(), LETTERS);
         assert_eq!(song.artist, "a b [31m");
         assert!(!song.plays && !song.toggle);
+        // Marks that turn the direction of the text cannot disguise a message.
+        let news = read("note\t1\tMail\tA\u{202e}B\u{2066}C\nend\n".as_bytes()).unwrap();
+        assert_eq!(news.notes[0].text, "A B C");
         // Counts that make no sense count as one, and only some apps are kept.
         let many = "note\t-7\tApp\tText\n".repeat(50) + "end\n";
         let news = read(many.as_bytes()).unwrap();
