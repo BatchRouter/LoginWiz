@@ -52,6 +52,12 @@ pub enum Heard {
 
 /// Makes one short line without anything that is not a letter or a sign.
 pub fn clean(text: &str) -> String {
+    line(text, LONGEST)
+}
+
+/// [`clean`] with at most this many letters. Marks that turn the direction of
+/// the text go too, for they can make it read as something else.
+pub(crate) fn line(text: &str, longest: usize) -> String {
     let spaced = text.chars().map(|letter| {
         if letter.is_control() || matches!(letter, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') {
             ' '
@@ -59,7 +65,7 @@ pub fn clean(text: &str) -> String {
             letter
         }
     });
-    let short: String = spaced.take(LONGEST).collect();
+    let short: String = spaced.take(longest).collect();
     short.trim().to_owned()
 }
 

@@ -18,8 +18,9 @@ libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 smithay-client-toolkit = "0.20"
+wiz-base = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "c95513783b680f57a2d8120c5a9b3333e6ae7446" }
 wiz-login = { path = "shared" }
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "6181c8c8d21b26e3f5947dc8c29698113410603b" }
+wiz-ui = { git = "https://github.com/BatchRouter/DesignWiz.git", rev = "ae26ad803e9abc98a6f7986a2c3ecfc7e645e44d" }
 windows = "0.62.2"
 windows-core = "0.62.2"
 zeroize = "1.8"
