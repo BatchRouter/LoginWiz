@@ -1,0 +1,21 @@
+# LoginWiz ships system components for testing on disposable computers.
+# The separate sign-in checks must pass before BuildWiz can publish a tag.
+name = "LoginWiz"
+id = "com.batchrouter.LoginWiz"
+publisher = "BatchRouter <hello@batchrouter.com>"
+summary = "Lock and sign-in screens for test computers"
+description = "A Wayland lock screen, a Linux greeter and a Windows credential provider."
+git-libraries = ["BatchRouter/CoreWiz", "BatchRouter/DesignWiz"]
+preview = true
+more-jobs = true
+systems = ["linux-x64", "windows-x64"]
+# A credential provider and a PAM client need the system-specific setup and recovery instructions.
+leave-out = [".ewz", "install.sh", "install.ps1", ".AppImage", ".rpm", "-setup.exe"]
+
+[linux]
+ubuntu = "24.04"
+build = ["libpam0g-dev", "libxkbcommon-dev"]
+
+[own]
+linux = ["bash packaging/linux/package.sh"]
+windows = ["pwsh -NoProfile -File packaging/windows/package.ps1"]
