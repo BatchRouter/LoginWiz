@@ -9,10 +9,13 @@ use std::{
     ptr,
 };
 
-use crate::{
-    asking::{Kind, REFUSED, clean},
+use wiz_login::{
+    asking::{Kind, clean},
+    person::person,
     secret::Secret,
 };
+
+use crate::asking::REFUSED;
 
 /// The rules are in `/etc/pam.d/wiz-lock`.
 const SERVICE: &CStr = c"wiz-lock";
@@ -65,8 +68,7 @@ unsafe extern "C" {
 pub fn run() -> ExitCode {
     // SAFETY: this only asks to be stopped together with the lock screen.
     unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) };
-    let person = crate::person::person();
-    let Some(login) = person.and_then(|person| CString::new(person.login).ok()) else {
+    let Some(login) = person().and_then(|person| CString::new(person.login).ok()) else {
         eprintln!("The person at this computer is not known.");
         return ExitCode::FAILURE;
     };

@@ -11,6 +11,12 @@ pub struct Secret {
     length: usize,
 }
 
+impl Default for Secret {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Secret {
     pub fn new() -> Self {
         let bytes = Box::new([0; ROOM]);

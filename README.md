@@ -6,19 +6,25 @@ LoginWiz is at its start. There is no download yet, and nobody outside the proje
 
 ![The lock screen with a time, a name and a password that is being typed](docs/lock-screen.png)
 
+![The sign-in screen with arrows to choose another person, the desktop to start, and buttons for sleep, restart and shut down](docs/sign-in-screen.png)
+
 ## What works
 
 | | Lock screen | Sign-in screen | Security keys |
 | --- | --- | --- | --- |
-| Linux | Works in the ShellWiz session on Wayland | Planned | Planned |
-| Windows | Planned as a sign-in method on the screen of Windows | Same as the lock screen | Planned |
+| Linux | Works in the ShellWiz session on Wayland | Works in our tests, not yet used on a real computer | Planned |
+| Windows | A sign-in method on the screen of Windows, not yet used on a real computer | Same as the lock screen | Planned |
 | macOS | To be found out | Planned | To be found out |
 
 Each system allows something else. [The plan](docs/plan.md) says what, and in which order the parts come.
 
 ## Quick start
 
-There is one program so far, `wiz-lock`, the lock screen for Linux. [ShellWiz](https://github.com/BatchRouter/ShellWiz) starts it in its own Wayland session once you turn it on under Settings, Lock screen.
+There are two programs for Linux and a library for Windows.
+
+### The lock screen on Linux
+
+[ShellWiz](https://github.com/BatchRouter/ShellWiz) starts `wiz-lock` in its own Wayland session once you turn it on under Settings, Lock screen.
 
 Other Wayland desktops that know `ext-session-lock-v1` should work too, but we have not tried them.
 
@@ -30,6 +36,46 @@ sudo install -m 644 packaging/linux/wiz-lock.pam /etc/pam.d/wiz-lock
 
 Without this file most systems refuse every password, and the screen stays locked. Then start `wiz-lock` in a Wayland session and type your password to get back.
 
+### The sign-in screen on Linux
+
+The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. There is no download yet, so [build it](#build-from-source) first. Try it on a virtual computer.
+
+```sh
+sudo apt install ./target/package/loginwiz_0.1.0_amd64.deb
+```
+
+Installing it changes nothing yet. This turns the screen on:
+
+```sh
+sudo wiz-sign-in-setup on
+```
+
+You see it the next time the computer starts. To go back to the old one:
+
+```sh
+sudo wiz-sign-in-setup off
+```
+
+The old sign-in screen has to stay installed. When ours fails three times in a row, the old one comes back by itself and stays. `journalctl -t wiz-sign-in` says why. Removing the package brings the old one back too.
+
+On other distributions, look at [`packaging/linux`](packaging/linux) for the files. `greetd.toml` and `wiz-greeter.tmpfiles` name the account `_greetd`, which is often called `greeter` elsewhere.
+
+### Windows
+
+Windows draws its own sign-in and lock screen. LoginWiz adds one more way to sign in there, next to the ways that Windows has. Try it on a virtual computer only. Build it, then open PowerShell as an administrator in this folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\setup.ps1 -Library target\release\wiz_provider.dll
+```
+
+It appears under the sign-in options the next time you lock the screen. To take it away again:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windows\setup.ps1 -Remove
+```
+
+If the sign-in screen does not work any more, start Windows in safe mode and run the second command there. In safe mode [Windows loads only its own password sign-in](https://techcommunity.microsoft.com/blog/microsoft-entra-blog/testing-a-credential-provider/243178).
+
 ## Features
 
 ### The screen stays locked when something goes wrong
@@ -38,11 +84,15 @@ The window manager hides everything until `wiz-lock` says that you are back. Whe
 
 ### Passwords stay with the system
 
-LoginWiz has no passwords of its own. It asks PAM, the part of Linux that checks passwords everywhere else, and does so in a second process. What you type is kept out of the swap file and out of crash reports, and is wiped after each try. [How it works](docs/how-it-works.md) has the details and the known weak spots.
+LoginWiz has no passwords of its own. On Windows it hands what you type to Windows. On Linux it asks PAM, the part that checks passwords everywhere else, and does so in a second process. What you type is kept out of the swap file and out of crash reports, and is wiped after each try. [How it works](docs/how-it-works.md) has the details and the known weak spots.
+
+### People and desktops
+
+The sign-in screen lists the people of the computer and the desktops that are installed, and remembers the last choice. A name that is not in the list can be typed. Desktops for X11 appear when `startx` is installed.
 
 ### Your keyboard
 
-The screen shows when Caps Lock is on and which keyboard language you type in. Esc clears the field.
+Both screens show when Caps Lock is on and which keyboard language you type in. Esc clears the field. On the sign-in screen the up and down keys change the person, and Tab goes through everything else.
 
 ## Build from source
 
@@ -56,7 +106,13 @@ sudo apt-get install build-essential pkg-config libpam0g-dev libxkbcommon-dev
 cargo build --release
 ```
 
-The program is `target/release/wiz-lock`. On Windows and macOS it builds as well, and only says that it is for Linux.
+The programs are `target/release/wiz-lock` and `target/release/wiz-greeter`. This makes the package:
+
+```sh
+packaging/linux/deb.sh target/release/wiz-greeter target/package
+```
+
+On Windows and macOS the programs build as well, and only say that they are for Linux. The library for Windows is `target\release\wiz_provider.dll`.
 
 Before you send a change, run:
 
@@ -66,7 +122,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-ShellWiz tests the lock screen on a small virtual computer: a wrong password, a crash and the right password.
+ShellWiz tests both screens on a small virtual computer: a wrong password, a crash and the right password. The checks here install and remove the package, and sign in through Windows.
 
 ## The Wiz family
 

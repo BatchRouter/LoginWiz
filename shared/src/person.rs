@@ -24,7 +24,7 @@ pub fn person() -> Option<Person> {
 }
 
 /// The name is the part before the first comma. `&` stands for the login name.
-fn full_name(about: &str, login: &str) -> String {
+pub fn full_name(about: &str, login: &str) -> String {
     let name = about.split(',').next().unwrap_or_default().trim();
     if name.is_empty() {
         return login.into();

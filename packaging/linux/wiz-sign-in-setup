@@ -1,0 +1,69 @@
+#!/bin/sh
+# Chooses the sign-in screen of this computer:
+#   wiz-sign-in-setup on      the one of LoginWiz
+#   wiz-sign-in-setup off     the one that was there before
+#   wiz-sign-in-setup         says which one it is
+# Nothing changes before the next start of the computer, so nobody is thrown
+# out. The old screen has to stay installed. When ours does not work, systemd
+# calls "wiz-sign-in-setup failed", and the old one is back at once.
+set -eu
+# What systemd starts as the sign-in screen, on every distribution.
+link=/etc/systemd/system/display-manager.service
+own=/usr/lib/systemd/system/wiz-sign-in.service
+# The one from before. Only root can write there.
+before=/var/lib/loginwiz/before
+
+say() { echo "wiz-sign-in-setup: $*" >&2; }
+is_on() { [ "$(readlink -f "$link" || true)" = "$(readlink -f "$own")" ]; }
+# Another file with the same name takes the place in one step, so there is
+# always one of the two.
+use() {
+    ln -s "$1" "$link.new"
+    mv -T "$link.new" "$link"
+    [ ! -d /run/systemd/system ] || systemctl daemon-reload
+}
+turn_off() {
+    old=$(cat "$before")
+    [ -f "$old" ] || { say "The old sign-in screen is gone: $old"; exit 1; }
+    use "$old"
+    rm "$before"
+}
+
+command=${1:-status}
+if [ "$command" = status ]; then
+    if is_on; then echo on; else echo off; fi
+    exit
+fi
+[ "$(id -u)" = 0 ] || { say "Only an administrator can do this. Use sudo."; exit 1; }
+rm -f "$link.new"
+case $command in
+on)
+    is_on && { echo "It is on already."; exit; }
+    old=$(readlink -f "$link" || true)
+    [ -f "$old" ] || { say "There is no other sign-in screen that could take over. Nothing was changed."; exit 1; }
+    for program in greetd agreety wiz-windows wiz-greeter wiz-sign-in; do
+        PATH=$PATH:/usr/sbin command -v "$program" >/dev/null || { say "$program is missing. Nothing was changed."; exit 1; }
+    done
+    mkdir -p "${before%/*}"
+    echo "$old" >"$before"
+    use "$own"
+    echo "The computer shows the new sign-in screen the next time it starts."
+    echo "If that does not work, the old one comes back. To go back yourself: wiz-sign-in-setup off"
+    ;;
+off)
+    is_on || { echo "It is off already."; exit; }
+    turn_off
+    echo "The computer shows the old sign-in screen the next time it starts."
+    ;;
+failed)
+    # Somebody else may have chosen another screen in the meantime.
+    is_on || exit 0
+    say "The sign-in screen does not work. The old one takes over."
+    turn_off
+    systemctl start --no-block display-manager.service
+    ;;
+*)
+    say "Say on, off or nothing."
+    exit 1
+    ;;
+esac
