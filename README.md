@@ -103,6 +103,8 @@ Both screens show when Caps Lock is on and which keyboard language you type in. 
 
 ## Build from source
 
+The sign-in and lock screen share the DesignWiz controls pinned in the workspace. Check the locked build first. Test changes to sign-in only in a disposable virtual machine with a recovery snapshot.
+
 You need a current stable Rust, 1.92 or later. On Debian and Ubuntu, first install two libraries:
 
 ```sh
