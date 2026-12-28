@@ -4,6 +4,8 @@ on:
   pull_request:
     branches: [dev, test, main]
   workflow_dispatch:
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -13,7 +15,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  app:
+    uses: BatchRouter/BuildWiz/.github/workflows/app.yml@dff54c4f2be70d0fa70e0fcbc48aa4849d56794a # v1.8.0
+    permissions:
+      actions: read
+      contents: write
+
+  # Only test sign-in on disposable hosted machines. BuildWiz will publish
+  # a tag only if a previous run with the same tree passed all these checks.
   programs:
+    needs: app
+    if: github.event_name != 'push'
+    permissions:
+      contents: read
+      actions: read
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -36,6 +51,20 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Download the checked packages
+        if: runner.os != 'macOS'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.app.outputs.files }}
+          path: dist
+          run-id: ${{ needs.app.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Verify the checksums
+        if: runner.os != 'macOS'
+        shell: bash
+        run: cd dist && sha256sum --check --strict SHA256SUMS
+
       - name: Install the libraries
         if: runner.os == 'Linux'
         run: |
@@ -57,8 +86,11 @@ jobs:
       - name: Install, break and remove the sign-in screen
         if: runner.os == 'Linux'
         run: |
-          cargo build --locked -p wiz-greeter
-          packaging/linux/deb.sh target/debug/wiz-greeter target/package
+          mkdir -p target/package
+          cp dist/loginwiz-linux-x64.deb target/package/loginwiz_$(dpkg-deb -f dist/loginwiz-linux-x64.deb Version)_amd64.deb
+          tar -xzf dist/loginwiz-linux-x64.tar.gz -C target/package
+          cmp target/package/packaging/linux/wiz-lock.pam packaging/linux/wiz-lock.pam
+          test -x target/package/wiz-lock
           sudo THROW_AWAY=1 packaging/linux/test.sh target/package
 
       - name: Sign in through Windows
@@ -71,7 +103,11 @@ jobs:
         shell: pwsh
         timeout-minutes: 3
         run: |
-          packaging/windows/setup.ps1 -Library target/debug/wiz_provider.dll
+          Expand-Archive dist/loginwiz-windows-x64.zip target/provider
+          if ((Get-FileHash target/provider/setup.ps1).Hash -ne (Get-FileHash packaging/windows/setup.ps1).Hash) {
+            throw 'The packaged setup script differs from the checked source.'
+          }
+          packaging/windows/setup.ps1 -Library target/provider/wiz_provider.dll
           packaging/windows/look.ps1 -Out target/pictures
           packaging/windows/setup.ps1 -Remove
 

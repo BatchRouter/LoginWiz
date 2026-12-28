@@ -2,7 +2,7 @@
 <h1 align="center">LoginWiz</h1>
 <p align="center">One lock screen and sign-in for your computer, in the look of your desktop.</p>
 
-LoginWiz is at its start. There is no download yet, and nobody outside the project has reviewed it. Do not rely on it to protect a computer.
+LoginWiz is at its start. Nobody outside the project has reviewed it. Do not rely on it to protect a computer.
 
 ![The lock screen with a time, a name and a password that is being typed](docs/lock-screen.png)
 
@@ -17,6 +17,13 @@ LoginWiz is at its start. There is no download yet, and nobody outside the proje
 | macOS | To be found out | Planned | To be found out |
 
 Each system allows something else. [The plan](docs/plan.md) says what, and in which order the parts come.
+
+## Downloads for a disposable virtual computer
+
+The [0.1.0 prototype](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.0) is for testing only. Check your file against [SHA256SUMS](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/SHA256SUMS) and read the [recovery notes](docs/releases/0.1.0.md) before trying it.
+
+- Linux x64: [lock screen and PAM rules](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-linux-x64.tar.gz) and [greeter package](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-linux-x64.deb).
+- Windows x64: [credential provider and setup script](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-windows-x64.zip).
 
 ## Quick start
 
@@ -38,10 +45,10 @@ Without this file most systems refuse every password, and the screen stays locke
 
 ### The sign-in screen on Linux
 
-The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. There is no download yet, so [build it](#build-from-source) first. Try it on a virtual computer.
+The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. [Build it](#build-from-source) or download the test package from the [0.1.0 preview](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.0). Try it on a virtual computer. For a local build, use the path to your own Debian package.
 
 ```sh
-sudo apt install ./target/package/loginwiz_0.1.0_amd64.deb
+sudo apt install ./loginwiz-linux-x64.deb
 ```
 
 Installing it changes nothing yet. This turns the screen on:
@@ -106,7 +113,7 @@ sudo apt-get install build-essential pkg-config libpam0g-dev libxkbcommon-dev
 cargo build --release
 ```
 
-The programs are `target/release/wiz-lock` and `target/release/wiz-greeter`. This makes the package:
+The programs are `target/release/wiz-lock` and `target/release/wiz-greeter`. This makes the package in the `target/package` directory:
 
 ```sh
 packaging/linux/deb.sh target/release/wiz-greeter target/package
