@@ -138,6 +138,34 @@ fn only_people_of_this_computer_get_a_tile() -> Result<()> {
         assert_eq!(id.to_string().ok().as_deref(), Some("S-1-5-21-1-2-3-1001"));
         // The window that asks for an administrator stays with Microsoft.
         assert!(provider.SetUsageScenario(CPUS_CREDUI, 0).is_err());
+        assert!(provider.GetCredentialAt(0).is_err());
+        assert_eq!(tiles(&provider)?, 0);
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_user_refresh_drops_the_old_tiles_and_can_recover() -> Result<()> {
+    let provider = provider("PC\\ada")?;
+    let list = provider.cast::<ICredentialProviderSetUserArray>()?;
+    let replacement: ICredentialProviderUserArray = Users(vec![
+        User {
+            name: "PC\\grace".into(),
+            from: Identity_LocalUserProvider,
+        }
+        .into(),
+    ])
+    .into();
+    assert_eq!(tiles(&provider)?, 1);
+    // SAFETY: this is an in-process fixture. A missing array must be rejected.
+    unsafe {
+        let first = provider.GetCredentialAt(0)?;
+        assert!(list.SetUserArray(None).is_err());
+        assert!(provider.GetCredentialAt(0).is_err());
+        assert_eq!(tiles(&provider)?, 0);
+        list.SetUserArray(&replacement)?;
+        assert_eq!(tiles(&provider)?, 1);
+        assert!(first != provider.GetCredentialAt(0)?);
     }
     Ok(())
 }
