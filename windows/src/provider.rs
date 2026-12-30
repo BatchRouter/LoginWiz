@@ -42,7 +42,13 @@ impl ICredentialProvider_Impl for Provider_Impl {
             CPUS_UNLOCK_WORKSTATION => KerbWorkstationUnlockLogon,
             // A changed password and the window for administrators stay with
             // Microsoft's own way.
-            _ => return Err(E_NOTIMPL.into()),
+            _ => {
+                // A rejected scenario must not keep offering the previous tiles.
+                self.kind.put(None);
+                self.people.take();
+                self.tiles.put(None);
+                return Err(E_NOTIMPL.into());
+            }
         };
         self.kind.put(Some(kind));
         self.tiles.put(None);
@@ -131,6 +137,10 @@ impl ICredentialProviderSetUserArray_Impl for Provider_Impl {
     /// The people that Windows shows. Those with an account of Microsoft keep
     /// Microsoft's own way.
     fn SetUserArray(&self, users: Ref<ICredentialProviderUserArray>) -> Result<()> {
+        // A missing list or a failed GetCount must not leave the old users
+        // visible. Clear both caches before calling back into Windows.
+        self.people.take();
+        self.tiles.put(None);
         let users = users.ok()?;
         // SAFETY: Windows gave us this list, and every number is below its
         // length.
