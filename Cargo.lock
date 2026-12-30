@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "wiz-greeter"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "serde",
@@ -1194,7 +1194,7 @@ dependencies = [
 
 [[package]]
 name = "wiz-lock"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "wiz-login",
@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "wiz-login"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "libc",
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "wiz-provider"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "windows",
