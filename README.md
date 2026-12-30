@@ -20,10 +20,10 @@ Each system allows something else. [The plan](docs/plan.md) says what, and in wh
 
 ## Downloads for a disposable virtual computer
 
-The [0.1.0 prototype](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.0) is for testing only. Check your file against [SHA256SUMS](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/SHA256SUMS) and read the [recovery notes](docs/releases/0.1.0.md) before trying it.
+The [0.1.1 prototype](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.1) is for testing only. Check your file against [SHA256SUMS](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/SHA256SUMS) and read the [recovery notes](docs/releases/0.1.1.md) before trying it.
 
-- Linux x64: [lock screen and PAM rules](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-linux-x64.tar.gz) and [greeter package](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-linux-x64.deb).
-- Windows x64: [credential provider and setup script](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.0/loginwiz-windows-x64.zip).
+- Linux x64: [lock screen and PAM rules](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-linux-x64.tar.gz) and [greeter package](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-linux-x64.deb).
+- Windows x64: [credential provider and setup script](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-windows-x64.zip).
 
 ## Quick start
 
@@ -45,7 +45,7 @@ Without this file most systems refuse every password, and the screen stays locke
 
 ### The sign-in screen on Linux
 
-The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. [Build it](#build-from-source) or download the test package from the [0.1.0 preview](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.0). Try it on a virtual computer. For a local build, use the path to your own Debian package.
+The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. [Build it](#build-from-source) or download the test package from the [0.1.1 preview](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.1). Try it on a virtual computer. For a local build, use the path to your own Debian package.
 
 ```sh
 sudo apt install ./loginwiz-linux-x64.deb
