@@ -1,8 +1,8 @@
 <p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
 <h1 align="center">LoginWiz</h1>
-<p align="center">One lock screen and sign-in for your computer, in the look of your desktop.</p>
+<p align="center">Test a Wayland lock screen, Linux greeter and Windows credential provider in a disposable virtual machine.</p>
 
-LoginWiz is at its start. Nobody outside the project has reviewed it. Do not rely on it to protect a computer.
+**Experimental prototype for disposable virtual machines only.** Nobody outside the project has reviewed it. Do not rely on it to protect a computer. Keep the original sign-in method available and check that you can restore a snapshot before trying LoginWiz. Read the [testing and recovery guide](https://batchrouter.github.io/DocWiz/loginwiz/).
 
 ![The lock screen with a time, a name and a password that is being typed](docs/lock-screen.png)
 
@@ -20,10 +20,10 @@ Each system allows something else. [The plan](docs/plan.md) says what, and in wh
 
 ## Downloads for a disposable virtual computer
 
-The [0.1.1 prototype](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.1) is for testing only. Check your file against [SHA256SUMS](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/SHA256SUMS) and read the [recovery notes](docs/releases/0.1.1.md) before trying it.
+The [0.1.2 prototype](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.2) is for testing only. Check your file against [SHA256SUMS](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.2/SHA256SUMS) and read the [recovery notes](docs/releases/0.1.2.md) before trying it.
 
-- Linux x64: [lock screen and PAM rules](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-linux-x64.tar.gz) and [greeter package](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-linux-x64.deb).
-- Windows x64: [credential provider and setup script](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.1/loginwiz-windows-x64.zip).
+- Linux x64: [lock screen and PAM rules](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.2/loginwiz-linux-x64.tar.gz) and [greeter package](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.2/loginwiz-linux-x64.deb).
+- Windows x64: [credential provider and setup script](https://github.com/BatchRouter/LoginWiz/releases/download/v0.1.2/loginwiz-windows-x64.zip).
 
 ## Quick start
 
@@ -45,7 +45,7 @@ Without this file most systems refuse every password, and the screen stays locke
 
 ### The sign-in screen on Linux
 
-The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. [Build it](#build-from-source) or download the test package from the [0.1.1 preview](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.1). Try it on a virtual computer. For a local build, use the path to your own Debian package.
+The package `loginwiz` for Debian, Ubuntu and Mint brings the sign-in screen, and needs the packages `shellwiz` and `greetd`. [Build it](#build-from-source) or download the test package from the [0.1.2 preview](https://github.com/BatchRouter/LoginWiz/releases/tag/v0.1.2). Try it on a virtual computer. For a local build, use the path to your own Debian package.
 
 ```sh
 sudo apt install ./loginwiz-linux-x64.deb
@@ -135,7 +135,7 @@ ShellWiz tests both screens on a small virtual computer: a wrong password, a cra
 
 ## The Wiz family
 
-LoginWiz belongs to the desktop of [ShellWiz](https://github.com/BatchRouter/ShellWiz), and will also work without it. The look comes from [CoreWiz](https://batchrouter.github.io/CoreWiz/). [StartWiz](https://batchrouter.github.io/StartWiz/) shows all tools. [BatchRouter](https://batchrouter.com) makes them.
+LoginWiz belongs to the desktop of [ShellWiz](https://github.com/BatchRouter/ShellWiz), and will also work without it. The shared desktop controls come from [DesignWiz](https://batchrouter.github.io/DesignWiz/). [StartWiz](https://batchrouter.github.io/StartWiz/) shows all tools. [BatchRouter](https://batchrouter.com) makes them.
 
 ## License
 
